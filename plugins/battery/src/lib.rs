@@ -14,6 +14,7 @@ use repeater_core::safety::BatteryState;
 use std::time::{Duration, Instant};
 
 /// Modbus holding / input register addresses (DRS series).
+#[cfg(feature = "modbus")]
 mod regs {
     pub const FAULT_STATUS: u16 = 0x0040;
     pub const READ_VIN: u16 = 0x0050;
@@ -83,6 +84,7 @@ fn nibble_factor(code: u8) -> f64 {
     }
 }
 
+#[cfg(feature = "modbus")]
 fn i16_reg(raw: u16) -> i16 {
     raw as i16
 }
@@ -203,6 +205,7 @@ pub struct BatteryPlugin {
     sim: bool,
     last_poll: Option<Instant>,
     last_state: BatteryState,
+    #[cfg(feature = "modbus")]
     scaling: ScalingFactors,
     /// Set by `battery poll` so the next `tick` pushes into SafetyMonitor.
     pending_push: bool,
@@ -223,6 +226,7 @@ impl BatteryPlugin {
             sim,
             last_poll: None,
             last_state,
+            #[cfg(feature = "modbus")]
             scaling: ScalingFactors::default(),
             pending_push: false,
             learner,
