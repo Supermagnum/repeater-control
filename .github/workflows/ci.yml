@@ -7,6 +7,10 @@ on:
 
 env:
   CARGO_TERM_COLOR: always
+  # debian:trixie containers on GHA: align HOME with euid home so rustup works
+  HOME: /root
+  CARGO_HOME: /root/.cargo
+  RUSTUP_HOME: /root/.rustup
 
 jobs:
   unit:
@@ -20,7 +24,7 @@ jobs:
           apt-get update
           apt-get install -y curl build-essential pkg-config ca-certificates
           curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain stable
-          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          echo "/root/.cargo/bin" >> "$GITHUB_PATH"
       - name: cargo fmt
         run: cargo fmt --all -- --check
       - name: cargo clippy
@@ -47,7 +51,7 @@ jobs:
             git cmake python3-dev gnuradio gnuradio-dev libspdlog-dev \
             pybind11-dev libsndfile1-dev
           curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain stable
-          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          echo "/root/.cargo/bin" >> "$GITHUB_PATH"
           gnuradio-config-info --version
       - name: Cache gr-m17
         id: cache-grm17
@@ -117,8 +121,8 @@ jobs:
           apt-get install -y curl build-essential pkg-config ca-certificates \
             gcc-riscv64-linux-gnu g++-riscv64-linux-gnu
           curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain stable
-          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
-          rustup target add riscv64gc-unknown-linux-gnu
+          echo "/root/.cargo/bin" >> "$GITHUB_PATH"
+          /root/.cargo/bin/rustup target add riscv64gc-unknown-linux-gnu
       - name: Cross-compile
         env:
           CARGO_TARGET_RISCV64GC_UNKNOWN_LINUX_GNU_LINKER: riscv64-linux-gnu-gcc
