@@ -501,7 +501,7 @@ fn modbus_read(
     if hdr[0] != slave || hdr[1] != fc {
         return Err(Error::Plugin(format!(
             "modbus unexpected hdr {:02X?}",
-            &hdr
+            hdr
         )));
     }
     let byte_count = hdr[2] as usize;
@@ -519,7 +519,7 @@ fn modbus_read(
         )));
     }
     let mut regs = Vec::with_capacity(byte_count / 2);
-    for chunk in body[..byte_count].chunks_exact(2) {
+    for chunk in body[..byte_count].as_chunks::<2>().0 {
         regs.push(u16::from(chunk[0]) << 8 | u16::from(chunk[1]));
     }
     Ok(regs)
