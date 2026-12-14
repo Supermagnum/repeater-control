@@ -499,10 +499,7 @@ fn modbus_read(
     port.read_exact(&mut hdr)
         .map_err(|e| Error::Plugin(format!("modbus read hdr: {e}")))?;
     if hdr[0] != slave || hdr[1] != fc {
-        return Err(Error::Plugin(format!(
-            "modbus unexpected hdr {:02X?}",
-            hdr
-        )));
+        return Err(Error::Plugin(format!("modbus unexpected hdr {:02X?}", hdr)));
     }
     let byte_count = hdr[2] as usize;
     let mut body = vec![0u8; byte_count + 2];
