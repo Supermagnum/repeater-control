@@ -1,7 +1,7 @@
 # Test results
 
 - **Date:** 2026-12-14 12:56:54 UTC
-- **Commit:** `no-commits-yet` (updated on next Docker run after push)
+- **Commit:** `eb143d5894c4174d9895c2c35df9e475f8035a29`
 - **Container image:** `repeater-control-sim:trixie` (base `debian:trixie`)
 - **User:** `repeater` (non-root)
 
