@@ -26,7 +26,7 @@ repeater-core = { workspace = true }
 repeater-gnss = { workspace = true }
 repeater-timeserver = { workspace = true }
 repeater-gnuradio = { workspace = true }
-repeater-battery = { workspace = true }
+repeater-battery = { workspace = true, features = ["modbus"] }
 clap = { workspace = true }
 anyhow = { workspace = true }
 tracing = { workspace = true }

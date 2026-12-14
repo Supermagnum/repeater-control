@@ -22,7 +22,7 @@ jobs:
       - name: Install Rust and build deps
         run: |
           apt-get update
-          apt-get install -y curl build-essential pkg-config ca-certificates
+          apt-get install -y curl build-essential pkg-config ca-certificates libudev-dev
           curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain stable
           echo "/root/.cargo/bin" >> "$GITHUB_PATH"
       - name: cargo fmt
@@ -54,7 +54,7 @@ jobs:
           apt-get update
           apt-get install -y curl build-essential pkg-config ca-certificates \
             git cmake python3-dev gnuradio gnuradio-dev libspdlog-dev \
-            pybind11-dev libsndfile1-dev
+            pybind11-dev libsndfile1-dev libudev-dev
           curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain stable
           echo "/root/.cargo/bin" >> "$GITHUB_PATH"
           gnuradio-config-info --version
@@ -137,5 +137,7 @@ jobs:
           CARGO_TARGET_RISCV64GC_UNKNOWN_LINUX_GNU_LINKER: riscv64-linux-gnu-gcc
         run: |
           cargo check -p repeater-core --target riscv64gc-unknown-linux-gnu
-          cargo check -p repeater-cli --target riscv64gc-unknown-linux-gnu
+          # Avoid serialport/libudev on the cross target; sim battery has no Modbus.
+          cargo check -p repeater-battery --no-default-features --features sim \
+            --target riscv64gc-unknown-linux-gnu
           cargo check -p repeater-sim --target riscv64gc-unknown-linux-gnu

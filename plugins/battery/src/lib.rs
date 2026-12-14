@@ -253,7 +253,16 @@ impl BatteryPlugin {
         let raw = if self.sim {
             self.sim_reading()
         } else {
-            self.poll_modbus()?
+            #[cfg(feature = "modbus")]
+            {
+                self.poll_modbus()?
+            }
+            #[cfg(not(feature = "modbus"))]
+            {
+                return Err(Error::Plugin(
+                    "battery Modbus disabled (build without modbus feature; use sim)".into(),
+                ));
+            }
         };
         Ok(self.finish_reading(raw, now))
     }
@@ -291,6 +300,7 @@ impl BatteryPlugin {
         s
     }
 
+    #[cfg(feature = "modbus")]
     fn poll_modbus(&mut self) -> Result<BatteryState> {
         let mut port = serialport::new(&self.cfg.port, 115_200)
             .data_bits(serialport::DataBits::Eight)
@@ -457,6 +467,7 @@ impl Plugin for BatteryPlugin {
     }
 }
 
+#[cfg(feature = "modbus")]
 fn modbus_read(
     port: &mut dyn serialport::SerialPort,
     slave: u8,
@@ -510,6 +521,7 @@ fn modbus_read(
     Ok(regs)
 }
 
+#[cfg(feature = "modbus")]
 fn crc16_modbus(data: &[u8]) -> u16 {
     let mut crc = 0xFFFFu16;
     for b in data {

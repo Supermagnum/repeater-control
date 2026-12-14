@@ -23,6 +23,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         libspdlog-dev \
         pybind11-dev \
         libsndfile1-dev \
+        libudev-dev \
         yosys \
         nextpnr-ecp5 \
         nextpnr-ecp5-chipdb \

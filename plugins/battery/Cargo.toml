@@ -7,7 +7,8 @@ authors.workspace = true
 description = "Mean Well DRS-240-24 battery/PSU Modbus RTU plugin (simulated in sim builds)"
 
 [features]
-default = []
+default = ["modbus"]
+modbus = ["dep:serialport"]
 sim = []
 
 [dependencies]
@@ -15,4 +16,4 @@ repeater-core = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 tracing = { workspace = true }
-serialport = "4"
+serialport = { version = "4", optional = true }
