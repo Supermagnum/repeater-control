@@ -22,10 +22,18 @@ cmake -S gr-m17 -B gr-m17/build -DCMAKE_BUILD_TYPE=Release
 cmake --build gr-m17/build -j"$(nproc)"
 sudo cmake --install gr-m17/build
 sudo ldconfig
+
+# Related Supermagnum OOTs (gr-nacl, gr-linux-crypto, gr-openssl, gr-opus,
+# gr-qradiolink, gr-rake). Builds libsodium 1.0.22+ when needed.
+# See the top-level README for links and the legal note on signatures vs encryption.
+sudo ./scripts/install-gr-oots.sh
 ```
 
 Hardware design (schematics, backplane):  
 https://github.com/Supermagnum/SDR-repeater
+
+Related OOT usage docs:  
+https://github.com/Supermagnum/gr-linux-crypto/tree/master/docs
 
 For a full toolchain including FPGA simulation, prefer Docker:  
 `./scripts/run-docker-sim.sh` (see the top-level README).

@@ -54,20 +54,31 @@ jobs:
           apt-get update
           apt-get install -y curl build-essential pkg-config ca-certificates \
             git cmake python3-dev gnuradio gnuradio-dev libspdlog-dev \
-            pybind11-dev libsndfile1-dev libudev-dev
+            pybind11-dev libsndfile1-dev libudev-dev \
+            libboost-dev libboost-system-dev libboost-filesystem-dev \
+            libboost-thread-dev libboost-program-options-dev libboost-regex-dev \
+            libboost-date-time-dev libboost-test-dev libvolk-dev libssl-dev \
+            libkeyutils-dev libopus-dev libcodec2-dev libzmq3-dev cppzmq-dev libgpgme-dev \
+            autoconf automake libtool
           curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain stable
           echo "/root/.cargo/bin" >> "$GITHUB_PATH"
           gnuradio-config-info --version
-      - name: Cache gr-m17
-        id: cache-grm17
+      - name: Cache gr-m17 and Supermagnum OOTs
+        id: cache-groots
         uses: actions/cache@v4
         with:
           path: |
             /usr/local/lib/libgnuradio-m17*
             /usr/local/include/gnuradio/m17
-          key: grm17-${{ runner.os }}-trixie-main-v2
+            /usr/local/lib/libgnuradio-*
+            /usr/local/lib/libsodium*
+            /usr/local/include/sodium
+            /usr/local/include/gnuradio
+            /usr/local/lib/python3*/dist-packages
+            /usr/local/share/gnuradio
+          key: groots-${{ runner.os }}-trixie-m17-main-oots-v1-${{ hashFiles('scripts/install-gr-oots.sh') }}
       - name: Build gr-m17 (main / GNU Radio 3.10)
-        if: steps.cache-grm17.outputs.cache-hit != 'true'
+        if: steps.cache-groots.outputs.cache-hit != 'true'
         run: |
           # gr-m17 default branch `main` targets GR 3.10; `3.8` is GR 3.8 only
           git clone --depth 1 --branch main --recurse-submodules \
@@ -77,11 +88,18 @@ jobs:
           cmake --build /tmp/gr-m17/build -j"$(nproc)"
           cmake --install /tmp/gr-m17/build
           ldconfig || true
+      - name: Build Supermagnum GNU Radio OOTs
+        if: steps.cache-groots.outputs.cache-hit != 'true'
+        run: |
+          chmod +x scripts/install-gr-oots.sh
+          SKIP_APT=1 ./scripts/install-gr-oots.sh
       - name: Integration tests
         env:
           # In-process ZMQ/audio relay; does not require a live GRC process
           REPEATER_GR_DRY_RUN: "1"
-        run: cargo test -p repeater-sim --test integration -- --nocapture
+        run: |
+          ldconfig || true
+          cargo test -p repeater-sim --test integration -- --nocapture
 
   fpga:
     name: FPGA Verilator + nextpnr

@@ -4,6 +4,7 @@ Target platform: Debian 13 (trixie), amd64. The same sources must also build
 for riscv64.
 
 - GNU Radio **3.10.x** from apt; [gr-m17](https://github.com/M17-Project/gr-m17) branch **`main`** (GR 3.10). Do not use gr-m17 branch `3.8`.
+- Related OOTs installed by [`scripts/install-gr-oots.sh`](../scripts/install-gr-oots.sh): [gr-nacl](https://github.com/Supermagnum/gr-nacl), [gr-linux-crypto](https://github.com/Supermagnum/gr-linux-crypto), [gr-openssl](https://github.com/Supermagnum/gr-openssl), [gr-opus](https://github.com/Supermagnum/gr-opus), [gr-qradiolink](https://github.com/Supermagnum/gr-qradiolink), [gr-rake](https://github.com/Supermagnum/gr-rake).
 - Hardware reference: [Supermagnum/SDR-repeater](https://github.com/Supermagnum/SDR-repeater)
 - Full stack (recommended): `./scripts/run-docker-sim.sh`
 

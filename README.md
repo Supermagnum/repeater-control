@@ -13,6 +13,46 @@ is the **software and simulation** stack that runs on the host (Milk-V / Debian)
 and talks to that hardware: control daemons, plugins, GNU Radio flowgraph
 orchestration, FPGA attenuator bridge, and safety monitoring.
 
+## Table of contents
+
+1. [Legal note (GnuPG / encryption on amateur radio)](#legal-note-gnupg--encryption-on-amateur-radio)
+2. [Status and test results](#status-and-test-results)
+3. [Workspace](#workspace)
+4. [Requirements (GNU Radio and OOT modules)](#requirements-gnu-radio-and-oot-modules)
+5. [Quick start (host)](#quick-start-host)
+6. [Full simulation in Docker](#full-simulation-in-docker-recommended)
+7. [Safety highlights](#safety-highlights)
+8. [Configuration and pins](#configuration-and-pins)
+9. [FPGA (LFE5UM-25F-6BG381)](#fpga-lfe5um-25f-6bg381)
+10. [Linux time integration (gpsd + chrony)](#linux-time-integration-gpsd--chrony)
+11. [Optional: SDR frequency discipline](#optional-sdr-frequency-discipline)
+12. [GNSS receiver comparison](#gnss-receiver-comparison-summary)
+13. [Software stack](#software-stack)
+14. [Authenticated remote control](#authenticated-remote-control)
+15. [License](#license)
+
+## Legal note (GnuPG / encryption on amateur radio)
+
+It is allowed to use GnuPG / PGP signatures on radio because the signature
+itself is in clear text. On the other hand, encryption is in many countries not
+allowed on radioamateur bands. It is the user's responsibility that these laws
+are followed.
+
+This stack can use authentication and integrity features from
+[gr-linux-crypto](https://github.com/Supermagnum/gr-linux-crypto) (for example
+cleartext signatures and key management). Obscuring the payload on amateur
+allocations may be unlawful where you operate. Compliance is entirely the
+operator's responsibility; the software does not enforce local regulations.
+
+Further reading in gr-linux-crypto:
+
+- [Usage notes](https://github.com/Supermagnum/gr-linux-crypto/blob/master/docs/USAGE.md)
+- [GnuPG integration (includes legal section)](https://github.com/Supermagnum/gr-linux-crypto/blob/master/docs/gnupg_integration.md)
+- [Usage flowchart](https://github.com/Supermagnum/gr-linux-crypto/blob/master/docs/USAGE_FLOWCHART.md)
+- [Architecture](https://github.com/Supermagnum/gr-linux-crypto/blob/master/docs/architecture.md)
+- [Examples](https://github.com/Supermagnum/gr-linux-crypto/blob/master/docs/examples.md)
+- [Docs index](https://github.com/Supermagnum/gr-linux-crypto/blob/master/docs/README.md)
+
 ## Status and test results
 
 Latest full Docker simulation report (unit, integration, FPGA selftest /
@@ -40,7 +80,7 @@ run (`./scripts/run-docker-sim.sh`), that same report file is refreshed.
 | `config/` | Default `config.toml` and `fpga_pins.toml` |
 | `tests/flowgraphs/` | NFM / M17 test `.grc` files (ZMQ I/O) |
 
-## Requirements (GNU Radio / gr-m17)
+## Requirements (GNU Radio and OOT modules)
 
 | Component | Version / branch | Notes |
 |-----------|------------------|-------|
@@ -48,6 +88,27 @@ run (`./scripts/run-docker-sim.sh`), that same report file is refreshed.
 | GNU Radio | **3.10.x** (trixie package, currently 3.10.12) | From apt; **supported** sim/CI path |
 | [gr-m17](https://github.com/M17-Project/gr-m17) | branch **`main`** | Targets GNU Radio 3.10 |
 | gr-m17 `3.8` branch | Do **not** use | Only for GNU Radio 3.8 |
+
+### Related GNU Radio OOT dependencies
+
+These out-of-tree modules are part of the supported SDR / crypto / voice stack
+used with this control software. Install them with
+[`scripts/install-gr-oots.sh`](scripts/install-gr-oots.sh) (Debian trixie /
+GNU Radio 3.10). The Docker sim image builds them after gr-m17.
+
+| Repository | Default branch | Role |
+|------------|----------------|------|
+| [gr-nacl](https://github.com/Supermagnum/gr-nacl) | `master` | libsodium / NaCl-style crypto blocks (needs libsodium **1.0.22+**) |
+| [gr-linux-crypto](https://github.com/Supermagnum/gr-linux-crypto) | `master` | Kernel crypto, keyring, GnuPG/Nitrokey helpers, GDSS key source |
+| [gr-openssl](https://github.com/Supermagnum/gr-openssl) | `master` | OpenSSL 3 symmetric / AEAD blocks |
+| [gr-opus](https://github.com/Supermagnum/gr-opus) | `main` | Opus encode/decode blocks |
+| [gr-qradiolink](https://github.com/Supermagnum/gr-qradiolink) | `main` | QRadioLink modems, M17, DSSS/GDSS-related blocks |
+| [gr-rake](https://github.com/Supermagnum/gr-rake) | `main` | RAKE receiver blocks |
+
+Usage documentation for authentication and key handling lives in
+[gr-linux-crypto docs](https://github.com/Supermagnum/gr-linux-crypto/tree/master/docs)
+([USAGE.md](https://github.com/Supermagnum/gr-linux-crypto/blob/master/docs/USAGE.md),
+[gnupg_integration.md](https://github.com/Supermagnum/gr-linux-crypto/blob/master/docs/gnupg_integration.md)).
 
 The Docker image and CI clone gr-m17 with `--branch main --recurse-submodules`.
 GNU Radio 4.0 and related frontends may appear elsewhere in the wider SDR
@@ -60,11 +121,17 @@ cargo test --workspace
 cargo run -p repeater-cli -- --help
 ```
 
+Optional GNU Radio OOTs (after `gnuradio` / `gnuradio-dev` are installed):
+
+```bash
+sudo ./scripts/install-gr-oots.sh
+```
+
 ## Full simulation in Docker (recommended)
 
-Builds GNU Radio, gr-m17 (`main`), Rust, Yosys/nextpnr/Verilator, runs unit +
-integration + FPGA selftest + bitstream, and writes the report to
-[`docs/test-results.md`](docs/test-results.md):
+Builds GNU Radio, gr-m17 (`main`), the Supermagnum OOT modules above, Rust,
+Yosys/nextpnr/Verilator, runs unit + integration + FPGA selftest + bitstream,
+and writes the report to [`docs/test-results.md`](docs/test-results.md):
 
 ```bash
 ./scripts/run-docker-sim.sh
@@ -229,6 +296,7 @@ and hardened systemd unit (see [`docs/debian-setup.md`](docs/debian-setup.md)).
 |------|-----------|
 | Baseline | GNU Radio **3.10.x** from Debian trixie |
 | M17 OOT | [gr-m17](https://github.com/M17-Project/gr-m17) branch **`main`** |
+| Crypto / voice OOTs | [gr-nacl](https://github.com/Supermagnum/gr-nacl), [gr-linux-crypto](https://github.com/Supermagnum/gr-linux-crypto), [gr-openssl](https://github.com/Supermagnum/gr-openssl), [gr-opus](https://github.com/Supermagnum/gr-opus), [gr-qradiolink](https://github.com/Supermagnum/gr-qradiolink), [gr-rake](https://github.com/Supermagnum/gr-rake) |
 | Role | Per-module `.grc` load/run via `plugins/gnuradio`; sim uses ZMQ I/O test graphs under `tests/flowgraphs/` |
 
 Ecosystem note: GNU Radio 4.0, VOLK tuning, and newer frontends are relevant to
@@ -245,14 +313,14 @@ development alongside `repeater-control`.
 |------|------|-------|
 | GQRX | Simple RX GUI | Easy spectrum / demod check |
 | SDRangel | Multi-channel SDR workstation | Heavier; many plugins |
-| QRadioLink / gr-qradiolink | Digital / analog voice focus | GNU Radio based |
+| QRadioLink / [gr-qradiolink](https://github.com/Supermagnum/gr-qradiolink) | Digital / analog voice focus | GNU Radio based |
 | SDR++ | Modern multiplatform GUI | Good general RX |
 | OpenWebRX+ | Browser-based multi-user RX | Useful for remote listeners |
 
 **Recommended combination for lab work with this stack:** Debian 3.10 + gr-m17
-`main` for the repeater flowgraphs controlled by this daemon; optionally GQRX or
-SDR++ on a separate SDR for spectrum sanity checks; OpenWebRX+ only if you want
-web listeners (not part of the control path).
+`main` plus the Supermagnum OOTs above for the repeater flowgraphs controlled by
+this daemon; optionally GQRX or SDR++ on a separate SDR for spectrum sanity
+checks; OpenWebRX+ only if you want web listeners (not part of the control path).
 
 ### Radio mode identification (gr-ident)
 
@@ -297,13 +365,17 @@ This repository **is** the repeater control software:
 
 ### Related / planned authentication design
 
-Signed OTA remote control, hardware tokens (e.g. Nitrokey), graph-linux-crypto
-style primitives, and long-term audit/key management are part of the **intended
-authenticated remote-control design** for field sites. They are **not** claimed
-as fully shipped features of this tree unless code and docs here say otherwise.
+Signed OTA remote control, hardware tokens (e.g. Nitrokey),
+[gr-linux-crypto](https://github.com/Supermagnum/gr-linux-crypto) primitives,
+and long-term audit/key management are part of the **intended authenticated
+remote-control design** for field sites. They are **not** claimed as fully
+shipped features of this tree unless code and docs here say otherwise.
 Hardware-facing OTA norms may also be described in
 [SDR-repeater](https://github.com/Supermagnum/SDR-repeater). Prefer the Unix
 socket + role model for local/admin automation today.
+
+See also the [legal note](#legal-note-gnupg--encryption-on-amateur-radio) and
+[gr-linux-crypto GnuPG integration](https://github.com/Supermagnum/gr-linux-crypto/blob/master/docs/gnupg_integration.md).
 
 ### Control command surface (design ↔ CLI)
 

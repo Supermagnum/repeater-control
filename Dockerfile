@@ -24,6 +24,25 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         pybind11-dev \
         libsndfile1-dev \
         libudev-dev \
+        libboost-dev \
+        libboost-system-dev \
+        libboost-filesystem-dev \
+        libboost-thread-dev \
+        libboost-program-options-dev \
+        libboost-regex-dev \
+        libboost-date-time-dev \
+        libboost-test-dev \
+        libvolk-dev \
+        libssl-dev \
+        libkeyutils-dev \
+        libopus-dev \
+        libcodec2-dev \
+        libzmq3-dev \
+        cppzmq-dev \
+        libgpgme-dev \
+        autoconf \
+        automake \
+        libtool \
         yosys \
         nextpnr-ecp5 \
         nextpnr-ecp5-chipdb \
@@ -48,6 +67,14 @@ RUN set -eux; \
     rm -rf /tmp/gr-m17; \
     gnuradio-config-info --version; \
     echo "gr-m17 built from branch ${GR_M17_REF} for GNU Radio 3.10"
+
+# Supermagnum OOTs: gr-openssl, gr-nacl, gr-opus, gr-linux-crypto, gr-rake, gr-qradiolink.
+# Builds libsodium 1.0.22+ when the distro package is too old (trixie ships 1.0.18).
+COPY scripts/install-gr-oots.sh /tmp/install-gr-oots.sh
+RUN chmod +x /tmp/install-gr-oots.sh \
+    && SKIP_APT=1 /tmp/install-gr-oots.sh \
+    && rm -f /tmp/install-gr-oots.sh \
+    && rm -rf /tmp/gr-oot-build
 
 RUN useradd --system --create-home --home-dir /home/repeater --shell /bin/bash repeater \
     && mkdir -p /work /opt/cargo /opt/rustup \

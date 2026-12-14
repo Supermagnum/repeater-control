@@ -48,7 +48,8 @@ def docker_tool_versions() -> dict[str, str] | None:
         "printf 'nextpnr-ecp5=%s\\n' \"$(nextpnr-ecp5 --version 2>/dev/null)\"; "
         "printf 'verilator=%s\\n' \"$(verilator --version 2>/dev/null)\"; "
         "printf 'gnuradio=%s\\n' \"$(gnuradio-config-info --version 2>/dev/null)\"; "
-        "printf 'gr-m17=%s\\n' 'branch main (GNU Radio 3.10)'"
+        "printf 'gr-m17=%s\\n' 'branch main (GNU Radio 3.10)'; "
+        "printf 'gr-oots=%s\\n' 'gr-nacl gr-linux-crypto gr-openssl gr-opus gr-qradiolink gr-rake'"
     )
     p = subprocess.run(
         [
@@ -88,6 +89,7 @@ def collect_versions() -> dict[str, str]:
         if _usable(run(["which", "gnuradio-config-info"]))
         else "n/a",
         "gr-m17": "branch main (GNU Radio 3.10)",
+        "gr-oots": "gr-nacl gr-linux-crypto gr-openssl gr-opus gr-qradiolink gr-rake",
     }
     if in_sim_container():
         return local
@@ -95,7 +97,7 @@ def collect_versions() -> dict[str, str]:
     # Host report is labeled as the sim container image: fill gaps / wrong GR from Docker.
     docker = docker_tool_versions() or {}
     merged = dict(local)
-    for key in ("yosys", "nextpnr-ecp5", "verilator", "gnuradio", "rustc", "cargo", "gr-m17"):
+    for key in ("yosys", "nextpnr-ecp5", "verilator", "gnuradio", "rustc", "cargo", "gr-m17", "gr-oots"):
         host_v = merged.get(key, "n/a")
         need = not _usable(host_v)
         # Host GNU Radio often differs from Debian trixie 3.10 used in CI.
@@ -405,6 +407,7 @@ def main() -> int:
 | verilator | {versions.get('verilator', 'n/a')} |
 | gnuradio | {versions.get('gnuradio', 'n/a')} |
 | gr-m17 | {versions.get('gr-m17', 'branch main (GNU Radio 3.10)')} |
+| gr-oots | {versions.get('gr-oots', 'gr-nacl gr-linux-crypto gr-openssl gr-opus gr-qradiolink gr-rake')} |
 
 ## Results
 
@@ -435,7 +438,7 @@ Decision applied: after a 50 C TX shutdown, TX stays off until admin `module <n>
 - GNU Radio flowgraphs run in dry-run mode in this container (`REPEATER_GR_DRY_RUN=1`); NFM tone and M17 payload checks use the in-process ZMQ audio/payload relay, not live SDR hardware or a full GR runtime path.
 - PCIe / SERDES, JTAG, and MSPI flash programming are not simulated in Verilator; only the RF attenuator DATA/CLK/LE path is.
 - Modules 3–4 attenuator LE pairs are implemented in gateware/plugin mapping but the control-system sim defaults to two modules.
-- gr-m17 is installed in the image for CI parity; M17 integration here validates payload relay, not a full gr-m17 demod chain.
+- gr-m17 and Supermagnum OOTs (gr-nacl, gr-linux-crypto, gr-openssl, gr-opus, gr-qradiolink, gr-rake) are installed in the image for CI parity; M17 integration here validates payload relay, not a full gr-m17 demod chain.
 - Battery hardware Modbus path requires a USB–RS-485 adapter; Docker/CI uses the `sim` feature (no serial).
 """
     OUT.parent.mkdir(parents=True, exist_ok=True)
