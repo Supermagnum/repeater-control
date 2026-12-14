@@ -1,0 +1,33 @@
+[package]
+name = "repeater-sim"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Simulation environment and integration tests for repeater-control"
+
+[features]
+default = ["sim"]
+sim = [
+    "repeater-core/sim",
+    "repeater-gnss/sim",
+    "repeater-timeserver/sim",
+    "repeater-gnuradio/sim",
+]
+
+[dependencies]
+repeater-core = { workspace = true }
+repeater-gnss = { workspace = true }
+repeater-timeserver = { workspace = true }
+repeater-gnuradio = { workspace = true }
+repeater-fpga = { workspace = true }
+anyhow = { workspace = true }
+serde_json = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true, features = ["env-filter"] }
+tempfile = { workspace = true }
+tokio = { workspace = true }
+
+[[test]]
+name = "integration"
+path = "tests/integration.rs"

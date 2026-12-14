@@ -1,0 +1,187 @@
+//! Configuration loaded from `/etc/repeater-control/config.toml` (or a test path).
+
+use crate::error::{Error, Result};
+use serde::{Deserialize, Serialize};
+use std::fs;
+use std::path::{Path, PathBuf};
+
+pub const DEFAULT_CONFIG_PATH: &str = "/etc/repeater-control/config.toml";
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+pub struct Config {
+    #[serde(default)]
+    pub pa: PaConfig,
+    #[serde(default)]
+    pub battery: BatteryConfig,
+    #[serde(default)]
+    pub socket: SocketConfig,
+    #[serde(default)]
+    pub modules: ModulesConfig,
+    #[serde(default)]
+    pub flowgraphs: FlowgraphsConfig,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct PaConfig {
+    /// Alarm threshold in degrees Celsius.
+    #[serde(default = "default_alarm_c")]
+    pub alarm_c: f64,
+    /// TX shutdown threshold in degrees Celsius.
+    #[serde(default = "default_shutdown_c")]
+    pub shutdown_c: f64,
+}
+
+fn default_alarm_c() -> f64 {
+    45.0
+}
+
+fn default_shutdown_c() -> f64 {
+    50.0
+}
+
+impl Default for PaConfig {
+    fn default() -> Self {
+        Self {
+            alarm_c: default_alarm_c(),
+            shutdown_c: default_shutdown_c(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct BatteryConfig {
+    /// Log interval in seconds (default 30 minutes).
+    #[serde(default = "default_log_interval_secs")]
+    pub log_interval_secs: u64,
+}
+
+fn default_log_interval_secs() -> u64 {
+    30 * 60
+}
+
+impl Default for BatteryConfig {
+    fn default() -> Self {
+        Self {
+            log_interval_secs: default_log_interval_secs(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct SocketConfig {
+    #[serde(default = "default_socket_path")]
+    pub path: PathBuf,
+}
+
+fn default_socket_path() -> PathBuf {
+    PathBuf::from("/run/repeater-control/control.sock")
+}
+
+impl Default for SocketConfig {
+    fn default() -> Self {
+        Self {
+            path: default_socket_path(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct ModulesConfig {
+    #[serde(default = "default_max_modules")]
+    pub max: u8,
+}
+
+fn default_max_modules() -> u8 {
+    2
+}
+
+impl Default for ModulesConfig {
+    fn default() -> Self {
+        Self {
+            max: default_max_modules(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct FlowgraphsConfig {
+    /// Directory searched for `.grc` files when a bare name is given.
+    #[serde(default = "default_flowgraph_dir")]
+    pub dir: PathBuf,
+}
+
+fn default_flowgraph_dir() -> PathBuf {
+    PathBuf::from("/var/lib/repeater-control/flowgraphs")
+}
+
+impl Default for FlowgraphsConfig {
+    fn default() -> Self {
+        Self {
+            dir: default_flowgraph_dir(),
+        }
+    }
+}
+
+impl Config {
+    pub fn load(path: &Path) -> Result<Self> {
+        let text = fs::read_to_string(path)
+            .map_err(|e| Error::Config(format!("cannot read {}: {e}", path.display())))?;
+        Self::parse(&text)
+    }
+
+    pub fn parse(text: &str) -> Result<Self> {
+        toml::from_str(text).map_err(|e| Error::Config(format!("invalid TOML: {e}")))
+    }
+
+    pub fn validate(&self) -> Result<()> {
+        if self.pa.alarm_c >= self.pa.shutdown_c {
+            return Err(Error::Config(
+                "pa.alarm_c must be less than pa.shutdown_c".into(),
+            ));
+        }
+        if self.pa.shutdown_c <= 0.0 || self.pa.alarm_c <= -50.0 {
+            return Err(Error::Config("unreasonable PA thresholds".into()));
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parse_defaults() {
+        let cfg = Config::parse("").unwrap();
+        assert_eq!(cfg.pa.alarm_c, 45.0);
+        assert_eq!(cfg.pa.shutdown_c, 50.0);
+    }
+
+    #[test]
+    fn parse_custom_thresholds() {
+        let cfg = Config::parse(
+            r#"
+[pa]
+alarm_c = 40
+shutdown_c = 48
+"#,
+        )
+        .unwrap();
+        assert_eq!(cfg.pa.alarm_c, 40.0);
+        assert_eq!(cfg.pa.shutdown_c, 48.0);
+        cfg.validate().unwrap();
+    }
+
+    #[test]
+    fn reject_inverted_thresholds() {
+        let cfg = Config::parse(
+            r#"
+[pa]
+alarm_c = 55
+shutdown_c = 50
+"#,
+        )
+        .unwrap();
+        assert!(cfg.validate().is_err());
+    }
+}

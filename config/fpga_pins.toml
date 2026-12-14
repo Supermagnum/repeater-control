@@ -1,0 +1,967 @@
+# FPGA pin map for repeater-control
+# Device: LFE5UM-25F-6BG381 (U5 on 3U backplane)
+# Extracted from KiCad netlist: SDR-repeater/.../backplane-3U/4-HP-backplane.net
+# Netlist export date: 2026-12-14T12:52:31
+# Re-checked after netlist refresh: ball/net pairs unchanged (107 used signals).
+# VCCIO for banks 0/1/2/3/6/7 is +3V3 on the schematic.
+
+device = "LFE5UM-25F-6BG381"
+package = "caBGA381"
+refdes = "U5"
+config_mode = "MSPI"
+cfgmd = "010"  # CFG[2:0]: CFG2=0, CFG1=1, CFG0=0
+flash = "W25Q32JVSS"  # U4
+jtag_header = "J10"
+# J10 pinout (sheet note + netlist): 1=TDI 5=TMS 7=TDO 9=TCK; 2/6/8/10=GND; 3/4=NC
+host_connector = "J11"  # Amphenol G14A422216121HR OCuLink x4
+
+[banks]
+# bank number = VCCIO net (from schematic)
+bank_0 = "+3V3"
+bank_1 = "+3V3"
+bank_2 = "+3V3"
+bank_3 = "+3V3"
+bank_6 = "+3V3"
+bank_7 = "+3V3"
+
+[[pins]]
+net = "FPGA_CLK25"
+ball = "A10"
+bank = "0"
+direction = "in"
+function = "clock_25mhz"
+io_type = "LVCMOS33"
+pinfunction = "PT27A/PCLKT0_1_A10"
+
+[[pins]]
+net = "PCIE_PERST_N"
+ball = "A6"
+bank = "0"
+direction = "in"
+function = "pcie_oculink"
+io_type = "LVCMOS33"
+pinfunction = "PT4A_A6"
+
+[[pins]]
+net = "FPGA_CSSPIN"
+ball = "R2"
+bank = "1"
+direction = "out"
+function = "mspi_flash"
+io_type = "LVCMOS33"
+pinfunction = "PB15A/HOLDN/DI/BUSY/CSSPIN/CEN_R2"
+
+[[pins]]
+net = "FPGA_MISO"
+ball = "V2"
+bank = "1"
+direction = "in"
+function = "mspi_flash"
+io_type = "LVCMOS33"
+pinfunction = "PB11A/D1/MISO/IO1_V2"
+
+[[pins]]
+net = "FPGA_MOSI"
+ball = "W2"
+bank = "1"
+direction = "out"
+function = "mspi_flash"
+io_type = "LVCMOS33"
+pinfunction = "PB11B/D0/MOSI/IO0_W2"
+
+[[pins]]
+net = "PTT_S1"
+ball = "C20"
+bank = "2"
+direction = "out"
+function = "module_ptt"
+io_type = "LVCMOS33"
+pinfunction = "PR14A_C20"
+
+[[pins]]
+net = "RFIC_IRQ_N_S1"
+ball = "C18"
+bank = "2"
+direction = "in"
+function = "module_rfic_irq"
+io_type = "LVCMOS33"
+pinfunction = "PR2A_C18"
+
+[[pins]]
+net = "BAND_SEL_S3"
+ball = "L16"
+bank = "3"
+direction = "out"
+function = "module_band_select"
+io_type = "LVCMOS33"
+pinfunction = "PR29A/GR_PCLK3_0_L16"
+
+[[pins]]
+net = "BAND_SEL_S4"
+ball = "P20"
+bank = "3"
+direction = "out"
+function = "module_band_select"
+io_type = "LVCMOS33"
+pinfunction = "PR41A_P20"
+
+[[pins]]
+net = "DIO0_S4"
+ball = "N18"
+bank = "3"
+direction = "in"
+function = "module_dio0"
+io_type = "LVCMOS33"
+pinfunction = "PR32C_N18"
+
+[[pins]]
+net = "I2C_SCL_S3"
+ball = "L17"
+bank = "3"
+direction = "inout"
+function = "module_i2c"
+io_type = "LVCMOS33"
+pinfunction = "PR29B_L17"
+
+[[pins]]
+net = "I2C_SCL_S4"
+ball = "R16"
+bank = "3"
+direction = "inout"
+function = "module_i2c"
+io_type = "LVCMOS33"
+pinfunction = "PR35C_R16"
+
+[[pins]]
+net = "I2C_SDA_S3"
+ball = "L18"
+bank = "3"
+direction = "inout"
+function = "module_i2c"
+io_type = "LVCMOS33"
+pinfunction = "PR29C/GR_PCLK3_1_L18"
+
+[[pins]]
+net = "I2C_SDA_S4"
+ball = "R17"
+bank = "3"
+direction = "inout"
+function = "module_i2c"
+io_type = "LVCMOS33"
+pinfunction = "PR35D_R17"
+
+[[pins]]
+net = "I2S_BCLK_S1"
+ball = "T20"
+bank = "3"
+direction = "out"
+function = "module_i2s"
+io_type = "LVCMOS33"
+pinfunction = "PR41C_T20"
+
+[[pins]]
+net = "I2S_BCLK_S4"
+ball = "L20"
+bank = "3"
+direction = "out"
+function = "module_i2s"
+io_type = "LVCMOS33"
+pinfunction = "PR26A/PCLKT3_1_L20"
+
+[[pins]]
+net = "I2S_DIN_S1"
+ball = "U19"
+bank = "3"
+direction = "in"
+function = "module_i2s"
+io_type = "LVCMOS33"
+pinfunction = "PR44C_U19"
+
+[[pins]]
+net = "I2S_DIN_S4"
+ball = "M19"
+bank = "3"
+direction = "in"
+function = "module_i2s"
+io_type = "LVCMOS33"
+pinfunction = "PR26D/PCLKC3_0_M19"
+
+[[pins]]
+net = "I2S_DOUT_S1"
+ball = "U18"
+bank = "3"
+direction = "out"
+function = "module_i2s"
+io_type = "LVCMOS33"
+pinfunction = "PR47A_U18"
+
+[[pins]]
+net = "I2S_DOUT_S4"
+ball = "M18"
+bank = "3"
+direction = "out"
+function = "module_i2s"
+io_type = "LVCMOS33"
+pinfunction = "PR29D_M18"
+
+[[pins]]
+net = "I2S_LRCLK_S1"
+ball = "U17"
+bank = "3"
+direction = "out"
+function = "module_i2s"
+io_type = "LVCMOS33"
+pinfunction = "PR47B_U17"
+
+[[pins]]
+net = "I2S_LRCLK_S4"
+ball = "M17"
+bank = "3"
+direction = "out"
+function = "module_i2s"
+io_type = "LVCMOS33"
+pinfunction = "PR32B_M17"
+
+[[pins]]
+net = "NSS_S1"
+ball = "U20"
+bank = "3"
+direction = "out"
+function = "module_spi"
+io_type = "LVCMOS33"
+pinfunction = "PR41D_U20"
+
+[[pins]]
+net = "NSS_S4"
+ball = "M20"
+bank = "3"
+direction = "out"
+function = "module_spi"
+io_type = "LVCMOS33"
+pinfunction = "PR26B/PCLKC3_1_M20"
+
+[[pins]]
+net = "PA_EN_S4"
+ball = "P18"
+bank = "3"
+direction = "out"
+function = "module_pa_enable"
+io_type = "LVCMOS33"
+pinfunction = "PR38D_P18"
+
+[[pins]]
+net = "PTT_S4"
+ball = "N20"
+bank = "3"
+direction = "out"
+function = "module_ptt"
+io_type = "LVCMOS33"
+pinfunction = "PR38B_N20"
+
+[[pins]]
+net = "RESET_S4"
+ball = "N17"
+bank = "3"
+direction = "out"
+function = "module_reset"
+io_type = "LVCMOS33"
+pinfunction = "PR35A_N17"
+
+[[pins]]
+net = "RFIC_IRQ_N_S4"
+ball = "N19"
+bank = "3"
+direction = "in"
+function = "module_rfic_irq"
+io_type = "LVCMOS33"
+pinfunction = "PR38A_N19"
+
+[[pins]]
+net = "RF_PA_ENABLE_VHF_S4"
+ball = "P19"
+bank = "3"
+direction = "out"
+function = "module_pa_enable"
+io_type = "LVCMOS33"
+pinfunction = "PR38C_P19"
+
+[[pins]]
+net = "SPI_CLK"
+ball = "T18"
+bank = "3"
+direction = "out"
+function = "module_spi"
+io_type = "LVCMOS33"
+pinfunction = "PR44D_T18"
+
+[[pins]]
+net = "SPI_CS_ADC_N_S4"
+ball = "N16"
+bank = "3"
+direction = "out"
+function = "module_spi"
+io_type = "LVCMOS33"
+pinfunction = "PR32A_N16"
+
+[[pins]]
+net = "SPI_MISO_S3"
+ball = "L19"
+bank = "3"
+direction = "in"
+function = "module_spi"
+io_type = "LVCMOS33"
+pinfunction = "PR26C/PCLKT3_0_L19"
+
+[[pins]]
+net = "SPI_MISO_S4"
+ball = "R18"
+bank = "3"
+direction = "in"
+function = "module_spi"
+io_type = "LVCMOS33"
+pinfunction = "PR44B_R18"
+
+[[pins]]
+net = "SPI_MOSI"
+ball = "T19"
+bank = "3"
+direction = "out"
+function = "module_spi"
+io_type = "LVCMOS33"
+pinfunction = "PR44A_T19"
+
+[[pins]]
+net = "SPI_SCK"
+ball = "R20"
+bank = "3"
+direction = "out"
+function = "module_spi"
+io_type = "LVCMOS33"
+pinfunction = "PR41B_R20"
+
+[[pins]]
+net = "TR_SW_S4"
+ball = "P17"
+bank = "3"
+direction = "out"
+function = "module_tr_switch"
+io_type = "LVCMOS33"
+pinfunction = "PR32D_P17"
+
+[[pins]]
+net = "BAND_SEL_S2"
+ball = "K4"
+bank = "6"
+direction = "out"
+function = "module_band_select"
+io_type = "LVCMOS33"
+pinfunction = "PL35A_K4"
+
+[[pins]]
+net = "DIO0_S2"
+ball = "J3"
+bank = "6"
+direction = "in"
+function = "module_dio0"
+io_type = "LVCMOS33"
+pinfunction = "PL29C/GR_PCLK6_1_J3"
+
+[[pins]]
+net = "DIO0_S3"
+ball = "N3"
+bank = "6"
+direction = "in"
+function = "module_dio0"
+io_type = "LVCMOS33"
+pinfunction = "PL41A_N3"
+
+[[pins]]
+net = "I2C_SCL_S2"
+ball = "L1"
+bank = "6"
+direction = "inout"
+function = "module_i2c"
+io_type = "LVCMOS33"
+pinfunction = "PL44C_L1"
+
+[[pins]]
+net = "I2C_SDA_S1"
+ball = "F2"
+bank = "6"
+direction = "inout"
+function = "module_i2c"
+io_type = "LVCMOS33"
+pinfunction = "PL23C/PCLKT7_0_F2"
+
+[[pins]]
+net = "I2C_SDA_S2"
+ball = "L2"
+bank = "6"
+direction = "inout"
+function = "module_i2c"
+io_type = "LVCMOS33"
+pinfunction = "PL41D_L2"
+
+[[pins]]
+net = "I2S_BCLK_S3"
+ball = "L4"
+bank = "6"
+direction = "out"
+function = "module_i2s"
+io_type = "LVCMOS33"
+pinfunction = "PL35C_L4"
+
+[[pins]]
+net = "I2S_DIN_S2"
+ball = "G2"
+bank = "6"
+direction = "in"
+function = "module_i2s"
+io_type = "LVCMOS33"
+pinfunction = "PL26A/PCLKT6_1_G2"
+
+[[pins]]
+net = "I2S_DIN_S3"
+ball = "M3"
+bank = "6"
+direction = "in"
+function = "module_i2s"
+io_type = "LVCMOS33"
+pinfunction = "PL41B_M3"
+
+[[pins]]
+net = "I2S_DOUT_S2"
+ball = "G1"
+bank = "6"
+direction = "out"
+function = "module_i2s"
+io_type = "LVCMOS33"
+pinfunction = "PL26D/PCLKC6_0_G1"
+
+[[pins]]
+net = "I2S_DOUT_S3"
+ball = "M1"
+bank = "6"
+direction = "out"
+function = "module_i2s"
+io_type = "LVCMOS33"
+pinfunction = "PL44B_M1"
+
+[[pins]]
+net = "I2S_LRCLK_S2"
+ball = "F1"
+bank = "6"
+direction = "out"
+function = "module_i2s"
+io_type = "LVCMOS33"
+pinfunction = "PL26B/PCLKC6_1_F1"
+
+[[pins]]
+net = "I2S_LRCLK_S3"
+ball = "L5"
+bank = "6"
+direction = "out"
+function = "module_i2s"
+io_type = "LVCMOS33"
+pinfunction = "PL35D_L5"
+
+[[pins]]
+net = "NSS_S2"
+ball = "H1"
+bank = "6"
+direction = "out"
+function = "module_spi"
+io_type = "LVCMOS33"
+pinfunction = "PL32C_H1"
+
+[[pins]]
+net = "NSS_S3"
+ball = "M4"
+bank = "6"
+direction = "out"
+function = "module_spi"
+io_type = "LVCMOS33"
+pinfunction = "PL38A_M4"
+
+[[pins]]
+net = "PA_EN_S1"
+ball = "E2"
+bank = "6"
+direction = "out"
+function = "module_pa_enable"
+io_type = "LVCMOS33"
+pinfunction = "PL23D/PCLKC7_0_E2"
+
+[[pins]]
+net = "PA_EN_S2"
+ball = "K2"
+bank = "6"
+direction = "out"
+function = "module_pa_enable"
+io_type = "LVCMOS33"
+pinfunction = "PL32A_K2"
+
+[[pins]]
+net = "PA_EN_S3"
+ball = "P2"
+bank = "6"
+direction = "out"
+function = "module_pa_enable"
+io_type = "LVCMOS33"
+pinfunction = "PL47B_P2"
+
+[[pins]]
+net = "PTT_S2"
+ball = "J5"
+bank = "6"
+direction = "out"
+function = "module_ptt"
+io_type = "LVCMOS33"
+pinfunction = "PL29B_J5"
+
+[[pins]]
+net = "PTT_S3"
+ball = "N5"
+bank = "6"
+direction = "out"
+function = "module_ptt"
+io_type = "LVCMOS33"
+pinfunction = "PL38B_N5"
+
+[[pins]]
+net = "RESET_S2"
+ball = "J1"
+bank = "6"
+direction = "out"
+function = "module_reset"
+io_type = "LVCMOS33"
+pinfunction = "PL32B_J1"
+
+[[pins]]
+net = "RESET_S3"
+ball = "N2"
+bank = "6"
+direction = "out"
+function = "module_reset"
+io_type = "LVCMOS33"
+pinfunction = "PL44A_N2"
+
+[[pins]]
+net = "RFIC_IRQ_N_S2"
+ball = "J4"
+bank = "6"
+direction = "in"
+function = "module_rfic_irq"
+io_type = "LVCMOS33"
+pinfunction = "PL29A/GR_PCLK6_0_J4"
+
+[[pins]]
+net = "RFIC_IRQ_N_S3"
+ball = "N4"
+bank = "6"
+direction = "in"
+function = "module_rfic_irq"
+io_type = "LVCMOS33"
+pinfunction = "PL38C_N4"
+
+[[pins]]
+net = "RF_PA_ENABLE_VHF_S2"
+ball = "K3"
+bank = "6"
+direction = "out"
+function = "module_pa_enable"
+io_type = "LVCMOS33"
+pinfunction = "PL29D_K3"
+
+[[pins]]
+net = "RF_PA_ENABLE_VHF_S3"
+ball = "P5"
+bank = "6"
+direction = "out"
+function = "module_pa_enable"
+io_type = "LVCMOS33"
+pinfunction = "PL38D_P5"
+
+[[pins]]
+net = "SPI_CS_ADC_N_S2"
+ball = "H2"
+bank = "6"
+direction = "out"
+function = "module_spi"
+io_type = "LVCMOS33"
+pinfunction = "PL26C/PCLKT6_0_H2"
+
+[[pins]]
+net = "SPI_CS_ADC_N_S3"
+ball = "N1"
+bank = "6"
+direction = "out"
+function = "module_spi"
+io_type = "LVCMOS33"
+pinfunction = "PL44D_N1"
+
+[[pins]]
+net = "SPI_MISO_S1"
+ball = "F3"
+bank = "6"
+direction = "in"
+function = "module_spi"
+io_type = "LVCMOS33"
+pinfunction = "PL23B/PCLKC7_1_F3"
+
+[[pins]]
+net = "SPI_MISO_S2"
+ball = "L3"
+bank = "6"
+direction = "in"
+function = "module_spi"
+io_type = "LVCMOS33"
+pinfunction = "PL41C_L3"
+
+[[pins]]
+net = "TR_SW_S2"
+ball = "K1"
+bank = "6"
+direction = "out"
+function = "module_tr_switch"
+io_type = "LVCMOS33"
+pinfunction = "PL32D_K1"
+
+[[pins]]
+net = "TR_SW_S3"
+ball = "P1"
+bank = "6"
+direction = "out"
+function = "module_tr_switch"
+io_type = "LVCMOS33"
+pinfunction = "PL47A_P1"
+
+[[pins]]
+net = "BAND_SEL_S1"
+ball = "E4"
+bank = "7"
+direction = "out"
+function = "module_band_select"
+io_type = "LVCMOS33"
+pinfunction = "PL8A_E4"
+
+[[pins]]
+net = "DIO0_S1"
+ball = "C3"
+bank = "7"
+direction = "in"
+function = "module_dio0"
+io_type = "LVCMOS33"
+pinfunction = "PL8C_C3"
+
+[[pins]]
+net = "I2C_SCL_S1"
+ball = "E5"
+bank = "7"
+direction = "inout"
+function = "module_i2c"
+io_type = "LVCMOS33"
+pinfunction = "PL11C_E5"
+
+[[pins]]
+net = "I2S_BCLK_S2"
+ball = "F5"
+bank = "7"
+direction = "out"
+function = "module_i2s"
+io_type = "LVCMOS33"
+pinfunction = "PL11D_F5"
+
+[[pins]]
+net = "RESET_S1"
+ball = "C2"
+bank = "7"
+direction = "out"
+function = "module_reset"
+io_type = "LVCMOS33"
+pinfunction = "PL14D_C2"
+
+[[pins]]
+net = "RF_ATT_CLK"
+ball = "A5"
+bank = "7"
+direction = "out"
+function = "rf_attenuator_spi"
+io_type = "LVCMOS33"
+pinfunction = "PL2B_A5"
+
+[[pins]]
+net = "RF_ATT_DATA"
+ball = "A4"
+bank = "7"
+direction = "out"
+function = "rf_attenuator_spi"
+io_type = "LVCMOS33"
+pinfunction = "PL2A_A4"
+
+[[pins]]
+net = "RF_ATT_LE1"
+ball = "B5"
+bank = "7"
+direction = "out"
+function = "rf_attenuator_latch"
+io_type = "LVCMOS33"
+pinfunction = "PL2C_B5"
+
+[[pins]]
+net = "RF_ATT_LE2"
+ball = "C5"
+bank = "7"
+direction = "out"
+function = "rf_attenuator_latch"
+io_type = "LVCMOS33"
+pinfunction = "PL2D_C5"
+
+[[pins]]
+net = "RF_ATT_LE3"
+ball = "C4"
+bank = "7"
+direction = "out"
+function = "rf_attenuator_latch"
+io_type = "LVCMOS33"
+pinfunction = "PL5A_C4"
+
+[[pins]]
+net = "RF_ATT_LE4"
+ball = "B4"
+bank = "7"
+direction = "out"
+function = "rf_attenuator_latch"
+io_type = "LVCMOS33"
+pinfunction = "PL5B_B4"
+
+[[pins]]
+net = "RF_ATT_LE5"
+ball = "A3"
+bank = "7"
+direction = "out"
+function = "rf_attenuator_latch"
+io_type = "LVCMOS33"
+pinfunction = "PL5C_A3"
+
+[[pins]]
+net = "RF_ATT_LE6"
+ball = "B3"
+bank = "7"
+direction = "out"
+function = "rf_attenuator_latch"
+io_type = "LVCMOS33"
+pinfunction = "PL5D_B3"
+
+[[pins]]
+net = "RF_ATT_LE7"
+ball = "A2"
+bank = "7"
+direction = "out"
+function = "rf_attenuator_latch"
+io_type = "LVCMOS33"
+pinfunction = "PL14A_A2"
+
+[[pins]]
+net = "RF_ATT_LE8"
+ball = "B1"
+bank = "7"
+direction = "out"
+function = "rf_attenuator_latch"
+io_type = "LVCMOS33"
+pinfunction = "PL14B_B1"
+
+[[pins]]
+net = "RF_PA_ENABLE_VHF_S1"
+ball = "E3"
+bank = "7"
+direction = "out"
+function = "module_pa_enable"
+io_type = "LVCMOS33"
+pinfunction = "PL11B_E3"
+
+[[pins]]
+net = "SPI_CS_ADC_N_S1"
+ball = "C1"
+bank = "7"
+direction = "out"
+function = "module_spi"
+io_type = "LVCMOS33"
+pinfunction = "PL17A_C1"
+
+[[pins]]
+net = "TR_SW_S1"
+ball = "D5"
+bank = "7"
+direction = "out"
+function = "module_tr_switch"
+io_type = "LVCMOS33"
+pinfunction = "PL8B_D5"
+
+[[pins]]
+net = "FPGA_CCLK"
+ball = "U3"
+bank = "CFG"
+direction = "out"
+function = "mspi_flash"
+pinfunction = "CCLK/MCLK/SCK_U3"
+
+[[pins]]
+net = "FPGA_CFG0"
+ball = "U4"
+bank = "CFG"
+direction = "in"
+function = "configuration"
+pinfunction = "CFG_0_U4"
+
+[[pins]]
+net = "FPGA_CFG1"
+ball = "T4"
+bank = "CFG"
+direction = "in"
+function = "configuration"
+pinfunction = "CFG_1_T4"
+
+[[pins]]
+net = "FPGA_CFG2"
+ball = "R4"
+bank = "CFG"
+direction = "in"
+function = "configuration"
+pinfunction = "CFG_2_R4"
+
+[[pins]]
+net = "FPGA_DONE"
+ball = "Y3"
+bank = "CFG"
+direction = "inout"
+function = "configuration"
+pinfunction = "DONE_Y3"
+
+[[pins]]
+net = "FPGA_INITN"
+ball = "V3"
+bank = "CFG"
+direction = "inout"
+function = "configuration"
+pinfunction = "INITN_V3"
+
+[[pins]]
+net = "FPGA_PROGRAMN"
+ball = "W3"
+bank = "CFG"
+direction = "in"
+function = "configuration"
+pinfunction = "PROGRAMN_W3"
+
+[[pins]]
+net = "FPGA_TCK"
+ball = "T5"
+bank = "CFG"
+direction = "in"
+function = "jtag"
+pinfunction = "TCK_T5"
+
+[[pins]]
+net = "FPGA_TDI"
+ball = "R5"
+bank = "CFG"
+direction = "in"
+function = "jtag"
+pinfunction = "TDI_R5"
+
+[[pins]]
+net = "FPGA_TDO"
+ball = "V4"
+bank = "CFG"
+direction = "out"
+function = "jtag"
+pinfunction = "TDO_V4"
+
+[[pins]]
+net = "FPGA_TMS"
+ball = "U5"
+bank = "CFG"
+direction = "in"
+function = "jtag"
+pinfunction = "TMS_U5"
+
+[[pins]]
+net = "FPGA_HDTX0_N"
+ball = "W5"
+bank = "SERDES_D0"
+direction = "out"
+function = "pcie_oculink"
+pinfunction = "HDTXN0_D0CH0_W5"
+
+[[pins]]
+net = "FPGA_HDTX0_P"
+ball = "W4"
+bank = "SERDES_D0"
+direction = "out"
+function = "pcie_oculink"
+pinfunction = "HDTXP0_D0CH0_W4"
+
+[[pins]]
+net = "FPGA_HDTX1_N"
+ball = "W9"
+bank = "SERDES_D0"
+direction = "out"
+function = "pcie_oculink"
+pinfunction = "HDTXN0_D0CH1_W9"
+
+[[pins]]
+net = "FPGA_HDTX1_P"
+ball = "W8"
+bank = "SERDES_D0"
+direction = "out"
+function = "pcie_oculink"
+pinfunction = "HDTXP0_D0CH1_W8"
+
+[[pins]]
+net = "PCIE_REFCLK_N"
+ball = "Y12"
+bank = "SERDES_D0"
+direction = "in"
+function = "pcie_oculink"
+pinfunction = "REFCLKN_D0_Y12"
+
+[[pins]]
+net = "PCIE_REFCLK_P"
+ball = "Y11"
+bank = "SERDES_D0"
+direction = "in"
+function = "pcie_oculink"
+pinfunction = "REFCLKP_D0_Y11"
+
+[[pins]]
+net = "PCIE_RX0_N"
+ball = "Y6"
+bank = "SERDES_D0"
+direction = "in"
+function = "pcie_oculink"
+pinfunction = "HDRXN0_D0CH0_Y6"
+
+[[pins]]
+net = "PCIE_RX0_P"
+ball = "Y5"
+bank = "SERDES_D0"
+direction = "in"
+function = "pcie_oculink"
+pinfunction = "HDRXP0_D0CH0_Y5"
+
+[[pins]]
+net = "PCIE_RX1_N"
+ball = "Y8"
+bank = "SERDES_D0"
+direction = "in"
+function = "pcie_oculink"
+pinfunction = "HDRXN0_D0CH1_Y8"
+
+[[pins]]
+net = "PCIE_RX1_P"
+ball = "Y7"
+bank = "SERDES_D0"
+direction = "in"
+function = "pcie_oculink"
+pinfunction = "HDRXP0_D0CH1_Y7"

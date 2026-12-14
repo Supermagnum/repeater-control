@@ -1,0 +1,18 @@
+# Default repeater-control configuration.
+# Installed path: /etc/repeater-control/config.toml
+
+[pa]
+alarm_c = 45
+shutdown_c = 50
+
+[battery]
+log_interval_secs = 1800
+
+[socket]
+path = "/run/repeater-control/control.sock"
+
+[modules]
+max = 2
+
+[flowgraphs]
+dir = "/var/lib/repeater-control/flowgraphs"

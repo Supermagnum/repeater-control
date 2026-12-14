@@ -1,0 +1,87 @@
+options:
+  parameters:
+    author: 'Adapted for repeater-control simulation'
+    catch_exceptions: 'True'
+    category: '[Repeater]'
+    description: 'm17 2m rx (M17 rx)'
+    generate_options: no_gui
+    hier_block_src_path: '.:'
+    id: m17_2m_rx
+    max_nouts: '0'
+    output_language: python
+    run: 'True'
+    run_command: '{python} -u {filename}'
+    run_options: run
+    threading_mode: thread
+    title: 'm17 2m rx'
+  states:
+    bus_sink: false
+    bus_source: false
+    coordinate: [8, 8]
+    rotation: 0
+    state: enabled
+
+blocks:
+- name: samp_rate
+  id: variable
+  parameters:
+    comment: ''
+    value: '48000'
+  states:
+    bus_sink: false
+    bus_source: false
+    coordinate: [16, 80]
+    rotation: 0
+    state: enabled
+- name: rx_freq
+  id: variable
+  parameters:
+    comment: 'RX frequency in Hz (0 if TX-only)'
+    value: '145600000'
+  states:
+    bus_sink: false
+    bus_source: false
+    coordinate: [16, 160]
+    rotation: 0
+    state: enabled
+- name: tx_freq
+  id: variable
+  parameters:
+    comment: 'TX frequency in Hz (0 if RX-only)'
+    value: '0'
+  states:
+    bus_sink: false
+    bus_source: false
+    coordinate: [16, 240]
+    rotation: 0
+    state: enabled
+- name: audio_rate
+  id: variable
+  parameters:
+    comment: ''
+    value: '48000'
+  states:
+    coordinate: [16, 320]
+    state: enabled
+- name: zmq_pub
+  id: zeromq_pub_sink
+  parameters:
+    address: tcp://127.0.0.1:54001
+    timeout: '100'
+    hwm: '-1'
+    key: audio
+    pass_tags: 'False'
+  states:
+    coordinate: [800, 200]
+    state: enabled
+- name: note_source
+  id: note
+  parameters:
+    note: 'Adapted from public M17 examples; hardware replaced with ZMQ.'
+  states:
+    coordinate: [400, 16]
+    state: enabled
+
+metadata:
+  file_format: 1
+  grc_version: 3.10.0

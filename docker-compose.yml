@@ -1,0 +1,18 @@
+services:
+  sim:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: repeater-control-sim:trixie
+    user: repeater
+    working_dir: /work
+    environment:
+      REPEATER_FPGA_SOCK: /tmp/repeater-fpga.sock
+      REPEATER_GR_DRY_RUN: "1"
+      REPEATER_REQUIRE_FPGA: "1"
+      RUST_LOG: info
+    volumes:
+      # Persist reports on the host (do not mount fpga/build — it hides image artifacts)
+      - ./docs:/work/docs
+      - ./artifacts:/work/artifacts
+    command: ["all"]

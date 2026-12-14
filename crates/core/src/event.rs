@@ -1,0 +1,38 @@
+//! System-wide events delivered to plugins.
+
+use crate::module::ModuleId;
+use crate::time_source::TimeSourceKind;
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum Event {
+    PaAlarm {
+        module: ModuleId,
+        temperature_c: f64,
+    },
+    PaShutdown {
+        module: ModuleId,
+        temperature_c: f64,
+    },
+    PaReset {
+        module: ModuleId,
+        by: String,
+    },
+    TimeSourceSwitch {
+        from: TimeSourceKind,
+        to: TimeSourceKind,
+        reason: String,
+    },
+    FlowgraphLoaded {
+        module: ModuleId,
+        file: String,
+        rx_freq_mhz: Option<f64>,
+        tx_freq_mhz: Option<f64>,
+    },
+    ConfigReloaded,
+    BatteryLog {
+        temperature_c: f64,
+        state: String,
+    },
+}

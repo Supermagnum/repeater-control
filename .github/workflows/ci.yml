@@ -1,0 +1,128 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  unit:
+    name: fmt, clippy, unit tests
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust and build deps
+        run: |
+          apt-get update
+          apt-get install -y curl build-essential pkg-config ca-certificates
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain stable
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - name: cargo fmt
+        run: cargo fmt --all -- --check
+      - name: cargo clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: unit tests
+        run: |
+          cargo test -p repeater-core
+          cargo test -p repeater-gnss
+          cargo test -p repeater-timeserver
+          cargo test -p repeater-fpga
+          cargo test -p repeater-gnuradio
+          cargo test -p repeater-sim --lib
+
+  integration:
+    name: Simulation integration tests
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust, GNU Radio, build deps
+        run: |
+          apt-get update
+          apt-get install -y curl build-essential pkg-config ca-certificates \
+            git cmake python3-dev gnuradio gnuradio-dev libspdlog-dev \
+            pybind11-dev libsndfile1-dev
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain stable
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          gnuradio-config-info --version
+      - name: Cache gr-m17
+        id: cache-grm17
+        uses: actions/cache@v4
+        with:
+          path: |
+            /usr/local/lib/libgnuradio-m17*
+            /usr/local/include/gnuradio/m17
+          key: grm17-${{ runner.os }}-trixie-main-v2
+      - name: Build gr-m17 (main / GNU Radio 3.10)
+        if: steps.cache-grm17.outputs.cache-hit != 'true'
+        run: |
+          # gr-m17 default branch `main` targets GR 3.10; `3.8` is GR 3.8 only
+          git clone --depth 1 --branch main --recurse-submodules \
+            https://github.com/M17-Project/gr-m17.git /tmp/gr-m17
+          git -C /tmp/gr-m17 submodule update --init --recursive
+          cmake -S /tmp/gr-m17 -B /tmp/gr-m17/build -DCMAKE_BUILD_TYPE=Release
+          cmake --build /tmp/gr-m17/build -j"$(nproc)"
+          cmake --install /tmp/gr-m17/build
+          ldconfig || true
+      - name: Integration tests
+        env:
+          # In-process ZMQ/audio relay; does not require a live GRC process
+          REPEATER_GR_DRY_RUN: "1"
+        run: cargo test -p repeater-sim --test integration -- --nocapture
+
+  fpga:
+    name: FPGA Verilator + nextpnr
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install FPGA toolchain
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            build-essential verilator yosys nextpnr-ecp5 nextpnr-ecp5-chipdb \
+            fpga-trellis fpga-trellis-database libfmt-dev
+      - name: Verilator selftest
+        run: make -C fpga selftest
+      - name: Synthesis place-and-route bit
+        run: make -C fpga bit
+      - name: Show Fmax summary
+        run: grep -E "Max frequency|Total LUT4s|Total DFFs|TRELLIS_IO:" fpga/build/nextpnr.log | head -20
+
+  docker-sim:
+    name: Full Docker simulation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and run sim container
+        run: |
+          chmod a+rwx docs || true
+          mkdir -p artifacts && chmod a+rwx artifacts
+          docker compose build
+          docker compose run --rm sim all
+
+  riscv64:
+    name: riscv64 cross-compile check
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust and riscv64 target
+        run: |
+          apt-get update
+          apt-get install -y curl build-essential pkg-config ca-certificates \
+            gcc-riscv64-linux-gnu g++-riscv64-linux-gnu
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain stable
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          rustup target add riscv64gc-unknown-linux-gnu
+      - name: Cross-compile
+        env:
+          CARGO_TARGET_RISCV64GC_UNKNOWN_LINUX_GNU_LINKER: riscv64-linux-gnu-gcc
+        run: |
+          cargo check -p repeater-core --target riscv64gc-unknown-linux-gnu
+          cargo check -p repeater-cli --target riscv64gc-unknown-linux-gnu
+          cargo check -p repeater-sim --target riscv64gc-unknown-linux-gnu

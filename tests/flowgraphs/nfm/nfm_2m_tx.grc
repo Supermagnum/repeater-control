@@ -1,0 +1,87 @@
+options:
+  parameters:
+    author: 'Adapted for repeater-control simulation'
+    catch_exceptions: 'True'
+    category: '[Repeater]'
+    description: 'nfm 2m tx (NFM tx)'
+    generate_options: no_gui
+    hier_block_src_path: '.:'
+    id: nfm_2m_tx
+    max_nouts: '0'
+    output_language: python
+    run: 'True'
+    run_command: '{python} -u {filename}'
+    run_options: run
+    threading_mode: thread
+    title: 'nfm 2m tx'
+  states:
+    bus_sink: false
+    bus_source: false
+    coordinate: [8, 8]
+    rotation: 0
+    state: enabled
+
+blocks:
+- name: samp_rate
+  id: variable
+  parameters:
+    comment: ''
+    value: '48000'
+  states:
+    bus_sink: false
+    bus_source: false
+    coordinate: [16, 80]
+    rotation: 0
+    state: enabled
+- name: rx_freq
+  id: variable
+  parameters:
+    comment: 'RX frequency in Hz (0 if TX-only)'
+    value: '0'
+  states:
+    bus_sink: false
+    bus_source: false
+    coordinate: [16, 160]
+    rotation: 0
+    state: enabled
+- name: tx_freq
+  id: variable
+  parameters:
+    comment: 'TX frequency in Hz (0 if RX-only)'
+    value: '145600000'
+  states:
+    bus_sink: false
+    bus_source: false
+    coordinate: [16, 240]
+    rotation: 0
+    state: enabled
+- name: audio_rate
+  id: variable
+  parameters:
+    comment: ''
+    value: '48000'
+  states:
+    coordinate: [16, 320]
+    state: enabled
+- name: zmq_sub
+  id: zeromq_sub_source
+  parameters:
+    address: tcp://127.0.0.1:54102
+    timeout: '100'
+    hwm: '-1'
+    key: audio
+    pass_tags: 'False'
+  states:
+    coordinate: [80, 200]
+    state: enabled
+- name: note_source
+  id: note
+  parameters:
+    note: 'Adapted from public NFM examples; hardware replaced with ZMQ.'
+  states:
+    coordinate: [400, 16]
+    state: enabled
+
+metadata:
+  file_format: 1
+  grc_version: 3.10.0

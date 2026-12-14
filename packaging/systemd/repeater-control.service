@@ -1,0 +1,38 @@
+[Unit]
+Description=Repeater control system
+Documentation=file:///usr/share/doc/repeater-control/simulation.md
+After=network.target chrony.service
+Wants=chrony.service
+
+[Service]
+Type=simple
+User=repeater
+Group=repeater
+ExecStart=/usr/bin/repeater-control --config /etc/repeater-control/config.toml daemon
+Restart=on-failure
+RestartSec=5
+
+# Hardening
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+AmbientCapabilities=
+ReadWritePaths=/run/repeater-control /var/lib/repeater-control /var/log/repeater-control
+ConfigurationDirectory=repeater-control
+RuntimeDirectory=repeater-control
+StateDirectory=repeater-control
+LogsDirectory=repeater-control
+
+[Install]
+WantedBy=multi-user.target
