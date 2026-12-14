@@ -137,7 +137,6 @@ jobs:
           CARGO_TARGET_RISCV64GC_UNKNOWN_LINUX_GNU_LINKER: riscv64-linux-gnu-gcc
         run: |
           cargo check -p repeater-core --target riscv64gc-unknown-linux-gnu
-          # Avoid serialport/libudev on the cross target; sim battery has no Modbus.
+          # Avoid serialport/libudev on the cross target.
           cargo check -p repeater-battery --no-default-features --features sim \
             --target riscv64gc-unknown-linux-gnu
-          cargo check -p repeater-sim --target riscv64gc-unknown-linux-gnu

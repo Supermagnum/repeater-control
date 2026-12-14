@@ -22,7 +22,8 @@ repeater-gnss = { workspace = true }
 repeater-timeserver = { workspace = true }
 repeater-gnuradio = { workspace = true }
 repeater-fpga = { workspace = true }
-repeater-battery = { workspace = true, features = ["sim"] }
+# sim + modbus: Modbus code stays compiled (clippy-clean); runtime still uses sim path.
+repeater-battery = { workspace = true, features = ["sim", "modbus"] }
 anyhow = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
