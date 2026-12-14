@@ -26,6 +26,11 @@ pub struct ModuleState {
     pub id: ModuleId,
     pub power_w: f64,
     pub pa_temp_c: f64,
+    pub forward_power_w: f64,
+    pub reflected_power_w: f64,
+    pub swr: f64,
+    /// Operating mode label (e.g. `nfm`, `m17`), derived from the loaded flowgraph.
+    pub mode: String,
     pub tx_enabled: bool,
     pub tx_shutdown: bool,
     pub flowgraph: Option<LoadedFlowgraph>,
@@ -37,6 +42,10 @@ impl ModuleState {
             id,
             power_w: 1.0,
             pa_temp_c: 25.0,
+            forward_power_w: 1.0,
+            reflected_power_w: 0.0,
+            swr: 1.0,
+            mode: String::new(),
             tx_enabled: true,
             tx_shutdown: false,
             flowgraph: None,
@@ -75,6 +84,22 @@ impl Module {
             return Err(Error::msg("RF power cannot be negative"));
         }
         self.state.power_w = watts;
+        self.state.forward_power_w = watts;
+        Ok(())
+    }
+
+    pub fn set_rf_meter(
+        &mut self,
+        forward_power_w: f64,
+        reflected_power_w: f64,
+        swr: f64,
+    ) -> Result<()> {
+        if forward_power_w < 0.0 || reflected_power_w < 0.0 || swr < 1.0 {
+            return Err(Error::msg("invalid RF meter values"));
+        }
+        self.state.forward_power_w = forward_power_w;
+        self.state.reflected_power_w = reflected_power_w;
+        self.state.swr = swr;
         Ok(())
     }
 
@@ -103,10 +128,12 @@ impl Module {
     }
 
     pub fn set_flowgraph(&mut self, fg: LoadedFlowgraph) {
+        self.state.mode = mode_from_flowgraph_name(&fg.file_name);
         self.state.flowgraph = Some(fg);
     }
 
     pub fn clear_flowgraph(&mut self) {
+        self.state.mode.clear();
         self.state.flowgraph = None;
     }
 
@@ -180,6 +207,19 @@ impl ModuleBank {
 
 fn freqs_equal(a: f64, b: f64) -> bool {
     (a - b).abs() < 1e-6
+}
+
+fn mode_from_flowgraph_name(name: &str) -> String {
+    let lower = name.to_ascii_lowercase();
+    if lower.contains("m17") {
+        "m17".into()
+    } else if lower.contains("nfm") {
+        "nfm".into()
+    } else if let Some(stem) = PathBuf::from(name).file_stem().and_then(|s| s.to_str()) {
+        stem.split('_').next().unwrap_or(stem).to_string()
+    } else {
+        String::new()
+    }
 }
 
 #[cfg(test)]

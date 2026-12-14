@@ -35,6 +35,7 @@ jobs:
           cargo test -p repeater-gnss
           cargo test -p repeater-timeserver
           cargo test -p repeater-fpga
+          cargo test -p repeater-battery
           cargo test -p repeater-gnuradio
           cargo test -p repeater-sim --lib
 

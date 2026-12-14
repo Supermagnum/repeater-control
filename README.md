@@ -8,8 +8,21 @@ Hardware specifications and KiCad sources live in a separate repository:
 
 - **[Supermagnum/SDR-repeater](https://github.com/Supermagnum/SDR-repeater)** — modular SDR repeater mechanical/electrical design (backplane, modules, FPGA pinout).
 
-This repository is the **software and simulation** stack that runs on the host
-(Milk-V / Debian) and talks to that hardware.
+This repository ([Supermagnum/repeater-control](https://github.com/Supermagnum/repeater-control))
+is the **software and simulation** stack that runs on the host (Milk-V / Debian)
+and talks to that hardware: control daemons, plugins, GNU Radio flowgraph
+orchestration, FPGA attenuator bridge, and safety monitoring.
+
+## Status and test results
+
+Latest full Docker simulation report (unit, integration, FPGA selftest /
+bitstream, telemetry snapshot):
+
+- **[docs/test-results.md](docs/test-results.md)**
+
+CI runs on Debian trixie (fmt, clippy, unit, integration, riscv64 check). See
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml). After a local full sim
+run (`./scripts/run-docker-sim.sh`), that same report file is refreshed.
 
 ## Workspace
 
@@ -18,8 +31,9 @@ This repository is the **software and simulation** stack that runs on the host
 | `crates/core` | Engine, safety, sessions, plugin API, socket protocol |
 | `crates/cli` | `repeater-control` daemon and client |
 | `crates/sim` | Simulation harness and integration tests |
-| `plugins/gnss` | GNSS time source |
+| `plugins/gnss` | GNSS time source (gpsd; simulated in sim builds) |
 | `plugins/timeserver` | chrony NTS/NTP time source |
+| `plugins/battery` | Mean Well DRS-240-24 Modbus telemetry into SafetyMonitor |
 | `plugins/gnuradio` | Flowgraph load/run and ZMQ relay helpers |
 | `plugins/fpga` | RF attenuator control via Unix-socket bridge |
 | `fpga/` | Attenuator gateware, Verilator bridge, nextpnr build |
@@ -31,11 +45,13 @@ This repository is the **software and simulation** stack that runs on the host
 | Component | Version / branch | Notes |
 |-----------|------------------|-------|
 | Debian | 13 (trixie) | Simulation and CI base |
-| GNU Radio | **3.10.x** (trixie package, currently 3.10.12) | From apt |
+| GNU Radio | **3.10.x** (trixie package, currently 3.10.12) | From apt; **supported** sim/CI path |
 | [gr-m17](https://github.com/M17-Project/gr-m17) | branch **`main`** | Targets GNU Radio 3.10 |
 | gr-m17 `3.8` branch | Do **not** use | Only for GNU Radio 3.8 |
 
 The Docker image and CI clone gr-m17 with `--branch main --recurse-submodules`.
+GNU Radio 4.0 and related frontends may appear elsewhere in the wider SDR
+ecosystem; they are **not** the production/sim baseline for this repository.
 
 ## Quick start (host)
 
@@ -47,7 +63,8 @@ cargo run -p repeater-cli -- --help
 ## Full simulation in Docker (recommended)
 
 Builds GNU Radio, gr-m17 (`main`), Rust, Yosys/nextpnr/Verilator, runs unit +
-integration + FPGA selftest + bitstream, writes `docs/test-results.md`:
+integration + FPGA selftest + bitstream, and writes the report to
+[`docs/test-results.md`](docs/test-results.md):
 
 ```bash
 ./scripts/run-docker-sim.sh
@@ -64,6 +81,8 @@ Runs as non-root user `repeater` inside `debian:trixie`.
 - After shutdown, TX stays off until admin `module <n> reset-tx`
 - Time source fallback: GNSS → remote GNSS → timeserver
 - Frequency conflict: two modules cannot share the same TX frequency
+- Battery / PSU telemetry via Mean Well DRS-240-24 (Modbus); events such as
+  AC fail and battery-low feed SafetyMonitor
 
 ## Configuration and pins
 
@@ -75,7 +94,7 @@ Runs as non-root user `repeater` inside `debian:trixie`.
 | Plugins and socket protocol | [`docs/plugins.md`](docs/plugins.md) |
 | Simulation details | [`docs/simulation.md`](docs/simulation.md) |
 | Debian install | [`docs/debian-setup.md`](docs/debian-setup.md) |
-| Latest Docker test report | [`docs/test-results.md`](docs/test-results.md) |
+| **Latest Docker test report** | **[`docs/test-results.md`](docs/test-results.md)** |
 
 ## FPGA (LFE5UM-25F-6BG381)
 
@@ -88,6 +107,237 @@ make -C fpga bit        # yosys → nextpnr-ecp5 --um-25k --package CABGA381 --s
 ```
 
 Simulation bridge socket: `REPEATER_FPGA_SOCK` (default `/tmp/repeater-fpga.sock`).
+Hardware pinout and mechanical design: [SDR-repeater](https://github.com/Supermagnum/SDR-repeater).
+
+---
+
+## Linux time integration (gpsd + chrony)
+
+On a deployed host, GNSS timing is expected to follow this path. This repository
+integrates with that stack through the `gnss` (gpsd) and `timeserver` (chrony)
+plugins; the control engine falls back GNSS → remote GNSS → timeserver and logs
+every switch.
+
+```text
+  GNSS receiver (UART/USB)
+        |
+        v
+     gpsd  -----------> SHM (shared memory)
+        |
+        +---> /dev/pps0 (kernel PPS, if available)
+                    |
+                    v
+                 chrony  -----> system clock
+                    |
+                    +---------> optional NTP/NTS server for peers
+```
+
+### chrony example (`/etc/chrony/chrony.conf`)
+
+```text
+# Prefer GPS shared-memory + PPS when present
+refclock SHM 0 accuracy 1e-1 delay 0.2 refid GPS
+refclock PPS /dev/pps0 lock GPS refid PPS
+
+# Allow LAN clients to sync from this host (adjust as needed)
+allow 192.168.0.0/16
+
+# Step the clock if offset is large at start
+makestep 1.0 3
+```
+
+With a good outdoor antenna and a stable PPS lock, chrony can present
+**Stratum 1** quality to clients.
+
+### gpsd setup (outline)
+
+```bash
+sudo apt-get install -y gpsd gpsd-clients
+```
+
+Typical `/etc/default/gpsd` knobs: device path (USB/UART GNSS), `GPSD_OPTIONS`
+including PPS where supported, and enabling the gpsd service. Exact device
+nodes depend on the receiver and USB mapping on the Milk-V / Debian host.
+
+### Verifying
+
+```bash
+cgps -s                  # live GNSS fix from gpsd
+chronyc sources -v       # which refs chrony is using
+chronyc tracking         # offset, stratum, leap status
+```
+
+### Tie-in to this repo
+
+| Plugin | Role |
+|--------|------|
+| `plugins/gnss` | Production: gpsd-backed time source; sim: in-process toggle (`gnss status`, `gnss set available …`) |
+| `plugins/timeserver` | chrony NTS/NTP as last-resort source (`timeserver status` / `ntp status`) |
+
+See [`docs/plugins.md`](docs/plugins.md) and [`docs/simulation.md`](docs/simulation.md).
+
+---
+
+## Optional: SDR frequency discipline
+
+Two common approaches (hardware choices live in
+[SDR-repeater](https://github.com/Supermagnum/SDR-repeater)):
+
+| Approach | Idea | Notes |
+|----------|------|-------|
+| **A — Software PPM (recommended)** | Measure LO offset vs GNSS/timebase; apply PPM correction in the SDR / flowgraph path | No extra 10 MHz distribution; suits this software-centric control stack |
+| **B — Hardware 10 MHz reference** | Disciplined oscillator / GPSDO feeds a 10 MHz ref into RF hardware | Cleaner RF absolute accuracy when the RFIC accepts it |
+
+Many open RFICs use **32/36 MHz** references rather than 10 MHz. The discipline
+path for those modules is still undecided at the hardware level; treat the table
+above as guidance and follow SDR-repeater for normative RF module decisions.
+This control repo does not own RFIC reference-clock gateware.
+
+---
+
+## GNSS receiver comparison (summary)
+
+For host-side timing (gpsd / chrony / this project's `gnss` plugin), typical
+options:
+
+| Feature | u-blox NEO-M9N | u-blox ZED-F9T |
+|---------|----------------|----------------|
+| Focus | Multi-band GNSS, good general PVT | Timing-oriented; high-quality PPS |
+| PPS quality | Good | Excellent (timing product) |
+| Cost / availability | Usually lower / easier | Higher |
+| Fit for repeater time | Adequate for many sites | Preferred when Stratum-1-class PPS matters |
+
+**Recommendation:** prefer a timing-class receiver (e.g. ZED-F9T or equivalent)
+when the site will advertise NTP/NTS to peers or needs tight RF discipline.
+NEO-M9N-class modules remain reasonable for development and less demanding
+deployments. Antenna quality usually dominates chipset choice.
+
+---
+
+## Software stack
+
+### Host OS
+
+Target host context: **Milk-V Megrez** (or similar) running **Debian 13
+(trixie)**. The same sources are expected to build for **riscv64**; CI includes a
+riscv64 check. Never run the daemon as root — use the `repeater` system user
+and hardened systemd unit (see [`docs/debian-setup.md`](docs/debian-setup.md)).
+
+### GNU Radio (supported path)
+
+| Item | This repo |
+|------|-----------|
+| Baseline | GNU Radio **3.10.x** from Debian trixie |
+| M17 OOT | [gr-m17](https://github.com/M17-Project/gr-m17) branch **`main`** |
+| Role | Per-module `.grc` load/run via `plugins/gnuradio`; sim uses ZMQ I/O test graphs under `tests/flowgraphs/` |
+
+Ecosystem note: GNU Radio 4.0, VOLK tuning, and newer frontends are relevant to
+the broader SDR world and may inform future ports. They are **not** claimed as
+the supported simulation or CI baseline here.
+
+### Related user-facing SDR tools (ecosystem)
+
+These applications are **optional tools around** a repeater site or lab PC; this
+repository does not implement them. They can complement monitoring and
+development alongside `repeater-control`.
+
+| Tool | Role | Notes |
+|------|------|-------|
+| GQRX | Simple RX GUI | Easy spectrum / demod check |
+| SDRangel | Multi-channel SDR workstation | Heavier; many plugins |
+| QRadioLink / gr-qradiolink | Digital / analog voice focus | GNU Radio based |
+| SDR++ | Modern multiplatform GUI | Good general RX |
+| OpenWebRX+ | Browser-based multi-user RX | Useful for remote listeners |
+
+**Recommended combination for lab work with this stack:** Debian 3.10 + gr-m17
+`main` for the repeater flowgraphs controlled by this daemon; optionally GQRX or
+SDR++ on a separate SDR for spectrum sanity checks; OpenWebRX+ only if you want
+web listeners (not part of the control path).
+
+### Radio mode identification (gr-ident)
+
+Mode/protocol identification for RF occupancy is related work in the wider
+project space. Normative hardware and mode notes belong in
+[SDR-repeater](https://github.com/Supermagnum/SDR-repeater). This repository
+does not currently ship a dedicated `gr-ident` document or crate; treat
+identification as optional frontend/flowgraph concern unless/until documented
+here.
+
+### ZeroMQ IPC
+
+In **this** repo, ZeroMQ is used for **GNU Radio flowgraph audio/payload relay**
+in simulation and integration tests (`plugins/gnuradio`: per-module RX-out /
+TX-in endpoints, in-process relay when `REPEATER_GR_DRY_RUN` is set). See
+[`docs/simulation.md`](docs/simulation.md) and `tests/flowgraphs/`.
+
+Hardware-facing daemons, HT module bridges, or gr-ht13g-style messaging — if
+documented — belong with the hardware project
+([SDR-repeater](https://github.com/Supermagnum/SDR-repeater)). This repo does not
+currently include separate ZeroMQ message-catalog docs; do not assume
+hardware-daemon IPC specs live here.
+
+---
+
+## Authenticated remote control
+
+This repository **is** the repeater control software:
+[Supermagnum/repeater-control](https://github.com/Supermagnum/repeater-control).
+
+### What is implemented in-tree today
+
+- **Unix-socket control protocol** (newline-delimited JSON): login, logout,
+  command, map_identity, ping. Default path
+  `/run/repeater-control/control.sock`. Details:
+  [`docs/plugins.md`](docs/plugins.md).
+- **Roles:** `admin` may configure and reset TX; `user` may monitor.
+- **CLI:** `repeater-control` daemon, one-shot client, and interactive shell
+  (`crates/cli`).
+- **Safety and telemetry path:** PA thresholds, module power limits, FPGA
+  attenuator commands, and battery plugin → SafetyMonitor.
+
+### Related / planned authentication design
+
+Signed OTA remote control, hardware tokens (e.g. Nitrokey), graph-linux-crypto
+style primitives, and long-term audit/key management are part of the **intended
+authenticated remote-control design** for field sites. They are **not** claimed
+as fully shipped features of this tree unless code and docs here say otherwise.
+Hardware-facing OTA norms may also be described in
+[SDR-repeater](https://github.com/Supermagnum/SDR-repeater). Prefer the Unix
+socket + role model for local/admin automation today.
+
+### Control command surface (design ↔ CLI)
+
+Remote-style command names from the wider design map onto existing admin/CLI
+concepts as follows:
+
+| Design command | In-tree / CLI equivalent | Notes |
+|----------------|--------------------------|-------|
+| `SET_PWR` | `module <n> power <watts>` | Hard max **3.5 W** |
+| `GET_TEMP` / PA temp | `module <n> pa-temp <c>` (sim inject) / `status` | Alarm 45 C, shutdown 50 C |
+| `GET_BATTERY` | `battery status` (+ `battery poll` when configuring) | Mean Well DRS-240-24 via `plugins/battery`; SafetyMonitor logging |
+| TX re-enable after thermal trip | `module <n> reset-tx` | Required after 50 C shutdown |
+| Attenuator | `module <n> atten <0-255>`, `fpga status` | Via FPGA plugin / bridge |
+| Config reload | `reload` | Admin only |
+| Time sources | `gnss status`, `timeserver status` | Fallback chain as above |
+
+Useful admin lines (see also [`docs/configuration.md`](docs/configuration.md)):
+
+```text
+status
+load <file.grc> module <n>
+module <n> power <watts>
+module <n> pa-temp <celsius>
+module <n> reset-tx
+module <n> atten <0-255>
+battery status
+fpga status
+reload
+```
+
+External bridges (Fluxer, Mumble, Discord, …) can speak the socket protocol and
+map identities to callsign + role without living inside the daemon process.
+
+---
 
 ## License
 

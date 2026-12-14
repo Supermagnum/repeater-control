@@ -6,7 +6,7 @@ use crate::error::{Error, Result};
 use crate::event::Event;
 use crate::log_buffer::LogBuffer;
 use crate::module::{LoadedFlowgraph, ModuleBank, ModuleId};
-use crate::plugin::{Command, Plugin, PluginContext, PluginResponse, UserInfo};
+use crate::plugin::{BatteryInbox, Command, Plugin, PluginContext, PluginResponse, UserInfo};
 use crate::protocol::{SocketRequest, SocketResponse};
 use crate::safety::SafetyMonitor;
 use crate::session::{Role, Session, SessionManager, User};
@@ -87,6 +87,8 @@ pub struct Engine {
     plugins: Mutex<Vec<Box<dyn Plugin>>>,
     /// Optional hook: compile+run flowgraph. Returns process handle id / ok.
     pub flowgraph_runner: Option<Arc<dyn FlowgraphRunner>>,
+    /// Battery plugin pushes readings here; drained in `tick`.
+    battery_inbox: BatteryInbox,
 }
 
 pub trait FlowgraphRunner: Send + Sync {
@@ -116,6 +118,7 @@ impl Engine {
             config_path,
             plugins: Mutex::new(Vec::new()),
             flowgraph_runner: None,
+            battery_inbox: Arc::new(Mutex::new(None)),
         }
     }
 
@@ -130,6 +133,7 @@ impl Engine {
     pub fn register_plugin(&self, mut plugin: Box<dyn Plugin>) -> Result<()> {
         let mut ctx = PluginContext {
             logs: self.logs.clone(),
+            battery_inbox: Some(self.battery_inbox.clone()),
         };
         plugin.init(&mut ctx)?;
         self.logs
@@ -148,6 +152,22 @@ impl Engine {
     }
 
     pub fn tick(&mut self) {
+        {
+            let mut ctx = PluginContext {
+                logs: self.logs.clone(),
+                battery_inbox: Some(self.battery_inbox.clone()),
+            };
+            for p in self.plugins.lock().iter_mut() {
+                if let Err(e) = p.tick(&mut ctx) {
+                    self.logs.error(format!("plugin {} tick: {e}", p.name()));
+                }
+            }
+        }
+        if let Some(state) = self.battery_inbox.lock().take() {
+            for ev in self.safety.apply_battery_reading(state) {
+                self.emit(&ev);
+            }
+        }
         let events = self.safety.tick_modules(&mut self.modules);
         for ev in &events {
             self.emit(ev);
@@ -258,13 +278,19 @@ impl Engine {
             ["status"] => {
                 SessionManager::require_role(session, Role::can_monitor, "status")?;
                 let states = self.modules.all_states();
+                let battery = self.safety.battery().clone();
                 let msg = format!(
-                    "modules={} time_source={} sessions={}",
+                    "modules={} time_source={} sessions={} battery_v={:.2}V ac_fail={}",
                     states.len(),
                     self.time_sources.active(),
-                    self.sessions.list_sessions().len()
+                    self.sessions.list_sessions().len(),
+                    battery.battery_v,
+                    battery.ac_fail
                 );
-                Ok(PluginResponse::ok(msg).with_data(serde_json::to_value(states)?))
+                Ok(PluginResponse::ok(msg).with_data(serde_json::json!({
+                    "modules": states,
+                    "battery": battery,
+                })))
             }
             ["logs"] => {
                 SessionManager::require_role(session, Role::can_monitor, "logs")?;

@@ -42,6 +42,7 @@ trap stop_fpga_bridge EXIT
 run_unit() {
   cargo test -p repeater-core --lib
   cargo test -p repeater-fpga --lib
+  cargo test -p repeater-battery --lib
   cargo test -p repeater-gnuradio --lib
   cargo test -p repeater-gnss --lib
   cargo test -p repeater-timeserver --lib

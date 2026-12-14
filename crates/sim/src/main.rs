@@ -2,6 +2,7 @@
 
 use anyhow::Result;
 use repeater_sim::{default_flowgraph_dir, SimHarness};
+use std::env;
 use std::io::{self, BufRead, Write};
 use tracing_subscriber::EnvFilter;
 
@@ -11,6 +12,28 @@ fn main() -> Result<()> {
         .init();
 
     let dir = default_flowgraph_dir();
+    let mut args = env::args().skip(1);
+    if args.next().as_deref() == Some("snapshot") {
+        let mut harness = SimHarness::new(dir)?;
+        harness.admin_line("load nfm_70cm_rx.grc module 1").ok();
+        harness.admin_line("load nfm_2m_tx.grc module 2").ok();
+        harness.admin_line("module 1 power 2.5").ok();
+        harness.admin_line("module 1 pa-temp 32").ok();
+        harness.admin_line("module 2 pa-temp 28").ok();
+        harness.admin_line("battery temp 22").ok();
+        harness.engine.tick();
+        let modules = harness.engine.modules.all_states();
+        let battery = harness.engine.safety.battery().clone();
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&serde_json::json!({
+                "modules": modules,
+                "battery": battery,
+            }))?
+        );
+        return Ok(());
+    }
+
     println!("flowgraph dir: {}", dir.display());
     let mut harness = SimHarness::new(dir)?;
     println!("Simulation ready. Commands as SYSOP. Type 'quit' to exit.");

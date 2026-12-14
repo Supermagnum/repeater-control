@@ -7,6 +7,7 @@ use repeater_core::config::{Config, DEFAULT_CONFIG_PATH};
 use repeater_core::engine::Engine;
 use repeater_core::protocol::{SocketRequest, SocketResponse};
 use repeater_core::time_source::{TimeSource, TimeSourceKind, ToggleTimeSource};
+use repeater_battery::BatteryPlugin;
 use repeater_gnss::{GnssPlugin, GnssTimeSource};
 use repeater_gnuradio::{AudioRelay, GnuRadioPlugin, GnuRadioRunner};
 use repeater_timeserver::{TimeserverPlugin, TimeserverTimeSource};
@@ -132,6 +133,9 @@ fn build_engine(config_path: PathBuf, sim: bool) -> Result<Engine> {
     let gr = GnuRadioPlugin::new(runner.clone(), relay);
     engine.flowgraph_runner = Some(runner);
     engine.register_plugin(Box::new(gr))?;
+
+    let battery = BatteryPlugin::new(engine.config.battery.clone(), sim);
+    engine.register_plugin(Box::new(battery))?;
 
     engine.tick();
     Ok(engine)

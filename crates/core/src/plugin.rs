@@ -6,7 +6,9 @@
 use crate::error::Result;
 use crate::event::Event;
 use crate::log_buffer::LogBuffer;
+use crate::safety::BatteryState;
 use crate::session::{Role, User};
+use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 
@@ -70,9 +72,22 @@ impl PluginResponse {
     }
 }
 
+/// Inbox so the battery plugin can push readings into SafetyMonitor via Engine::tick.
+pub type BatteryInbox = Arc<Mutex<Option<BatteryState>>>;
+
 /// Shared services available to plugins during `init` and command handling.
 pub struct PluginContext {
     pub logs: Arc<LogBuffer>,
+    /// When set, plugins may push a BatteryState for the engine to apply.
+    pub battery_inbox: Option<BatteryInbox>,
+}
+
+impl PluginContext {
+    pub fn push_battery(&self, state: BatteryState) {
+        if let Some(inbox) = &self.battery_inbox {
+            *inbox.lock() = Some(state);
+        }
+    }
 }
 
 /// In-process plugin interface. Registered via cargo features / engine registration.
@@ -92,6 +107,12 @@ pub trait Plugin: Send {
 
     fn on_event(&mut self, event: &Event) -> Result<()> {
         let _ = event;
+        Ok(())
+    }
+
+    /// Periodic work (e.g. Modbus poll). Default: no-op.
+    fn tick(&mut self, ctx: &mut PluginContext) -> Result<()> {
+        let _ = ctx;
         Ok(())
     }
 

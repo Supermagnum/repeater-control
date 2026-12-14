@@ -26,9 +26,26 @@ Cooling alone does not re-enable TX. See [`thresholds.md`](thresholds.md).
 
 ## `[battery]`
 
+Mean Well **DRS-240-24** over Modbus RTU (RS-485 via USB adapter), 115200 8N1.
+
 | Key | Default | Meaning |
 |-----|---------|---------|
-| `log_interval_secs` | `1800` | Log battery temperature/state every N seconds (30 min) |
+| `log_interval_secs` | `1800` | Log battery telemetry every N seconds (30 min) |
+| `port` | `/dev/ttyUSB0` | Serial device for the USB–RS-485 adapter |
+| `slave_id` | `131` (`0x83`) | Modbus RTU slave address |
+| `poll_interval_secs` | `10` | How often the battery plugin polls the PSU |
+
+Polled registers (scaling from `0x00C0`–`0x00C2`): battery V/I/temp, internal temp, input/output V/I, fault (`0x0040`), charge (`0x00B8`), and system (`0x00C3`) status. Derived flags: charging, discharging, on_battery, ac_fail.
+
+Events: `AcFail` / `AcRestored` (FAULT_STATUS AC_FAIL), `BatteryLow` (CHG_STATUS BTNC).
+
+Sim builds use in-process readings (no serial). Admin overrides:
+
+```text
+battery temp 25
+battery state nominal
+battery status
+```
 
 ## `[socket]`
 

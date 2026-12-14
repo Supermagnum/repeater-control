@@ -13,13 +13,20 @@ path = "src/main.rs"
 [features]
 default = ["plugins"]
 plugins = []
-sim = ["repeater-core/sim", "repeater-gnss/sim", "repeater-timeserver/sim", "repeater-gnuradio/sim"]
+sim = [
+    "repeater-core/sim",
+    "repeater-gnss/sim",
+    "repeater-timeserver/sim",
+    "repeater-gnuradio/sim",
+    "repeater-battery/sim",
+]
 
 [dependencies]
 repeater-core = { workspace = true }
 repeater-gnss = { workspace = true }
 repeater-timeserver = { workspace = true }
 repeater-gnuradio = { workspace = true }
+repeater-battery = { workspace = true }
 clap = { workspace = true }
 anyhow = { workspace = true }
 tracing = { workspace = true }

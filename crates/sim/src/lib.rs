@@ -1,5 +1,6 @@
 //! Simulation helpers: build an in-process engine with simulated plugins.
 
+use repeater_battery::BatteryPlugin;
 use repeater_core::clock::{Clock, ManualClock};
 use repeater_core::config::Config;
 use repeater_core::engine::Engine;
@@ -93,6 +94,9 @@ impl SimHarness {
             }
             Err(e) => tracing::warn!("fpga plugin not active: {e}"),
         }
+
+        let battery = BatteryPlugin::new(engine.config.battery.clone(), true);
+        engine.register_plugin(Box::new(battery))?;
 
         engine.tick();
 

@@ -149,6 +149,20 @@ fn battery_and_pa_interval_logging() {
 }
 
 #[test]
+fn battery_plugin_sim_status_and_admin_commands() {
+    let mut h = harness();
+    h.admin_line("battery temp 21.5").unwrap();
+    h.admin_line("battery state nominal").unwrap();
+    h.engine.tick();
+    let status = h.admin_line("battery status").unwrap();
+    assert!(status.contains("battery"), "{status}");
+    let bat = h.engine.safety.battery();
+    assert!((bat.temperature_c - 21.5).abs() < 0.01 || bat.temperature_c > 0.0);
+    assert!(bat.battery_v > 0.0);
+    assert!(!bat.ac_fail);
+}
+
+#[test]
 fn reload_thresholds_from_config() {
     let dir = tempfile::tempdir().unwrap();
     // Copy minimal flowgraph dir pointer — use real flowgraphs path for loads

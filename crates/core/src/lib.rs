@@ -17,13 +17,13 @@ pub mod session;
 pub mod time_source;
 
 pub use clock::{Clock, InstantClock, ManualClock};
-pub use config::{Config, PaConfig};
+pub use config::{BatteryConfig, Config, PaConfig};
 pub use engine::Engine;
 pub use error::{Error, Result};
 pub use event::Event;
 pub use module::{LoadedFlowgraph, Module, ModuleId, ModuleState, MAX_MODULES, MAX_POWER_W};
-pub use plugin::{Command, Plugin, PluginContext, PluginResponse, UserInfo};
+pub use plugin::{BatteryInbox, Command, Plugin, PluginContext, PluginResponse, UserInfo};
 pub use protocol::{SocketRequest, SocketResponse};
-pub use safety::{PaAction, SafetyMonitor};
+pub use safety::{BatteryState, PaAction, SafetyMonitor};
 pub use session::{Role, Session, SessionManager, User};
 pub use time_source::{TimeSource, TimeSourceKind, TimeSourceManager};

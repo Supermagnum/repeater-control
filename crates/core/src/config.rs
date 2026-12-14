@@ -50,19 +50,43 @@ impl Default for PaConfig {
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct BatteryConfig {
-    /// Log interval in seconds (default 30 minutes).
+    /// Periodic log interval in seconds (default 30 minutes).
     #[serde(default = "default_log_interval_secs")]
     pub log_interval_secs: u64,
+    /// Serial device for Mean Well DRS Modbus RTU (e.g. `/dev/ttyUSB0`).
+    #[serde(default = "default_battery_port")]
+    pub port: String,
+    /// Modbus RTU slave ID (DRS default 0x83).
+    #[serde(default = "default_battery_slave_id")]
+    pub slave_id: u8,
+    /// How often the battery plugin polls the PSU (seconds).
+    #[serde(default = "default_poll_interval_secs")]
+    pub poll_interval_secs: u64,
 }
 
 fn default_log_interval_secs() -> u64 {
     30 * 60
 }
 
+fn default_battery_port() -> String {
+    "/dev/ttyUSB0".into()
+}
+
+fn default_battery_slave_id() -> u8 {
+    0x83
+}
+
+fn default_poll_interval_secs() -> u64 {
+    10
+}
+
 impl Default for BatteryConfig {
     fn default() -> Self {
         Self {
             log_interval_secs: default_log_interval_secs(),
+            port: default_battery_port(),
+            slave_id: default_battery_slave_id(),
+            poll_interval_secs: default_poll_interval_secs(),
         }
     }
 }
@@ -142,6 +166,11 @@ impl Config {
         if self.pa.shutdown_c <= 0.0 || self.pa.alarm_c <= -50.0 {
             return Err(Error::Config("unreasonable PA thresholds".into()));
         }
+        if self.battery.poll_interval_secs == 0 {
+            return Err(Error::Config(
+                "battery.poll_interval_secs must be > 0".into(),
+            ));
+        }
         Ok(())
     }
 }
@@ -155,6 +184,8 @@ mod tests {
         let cfg = Config::parse("").unwrap();
         assert_eq!(cfg.pa.alarm_c, 45.0);
         assert_eq!(cfg.pa.shutdown_c, 50.0);
+        assert_eq!(cfg.battery.slave_id, 0x83);
+        assert_eq!(cfg.battery.poll_interval_secs, 10);
     }
 
     #[test]

@@ -1,0 +1,18 @@
+[package]
+name = "repeater-battery"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Mean Well DRS-240-24 battery/PSU Modbus RTU plugin (simulated in sim builds)"
+
+[features]
+default = []
+sim = []
+
+[dependencies]
+repeater-core = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tracing = { workspace = true }
+serialport = "4"
