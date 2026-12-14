@@ -8,10 +8,6 @@ on:
 env:
   CARGO_TERM_COLOR: always
 
-# Shared env for jobs that run inside debian:trixie containers (not docker-sim).
-# GHA sets HOME=/github/home while euid home is /root; rustup refuses that mismatch.
-defaults: {}
-
 jobs:
   unit:
     name: fmt, clippy, unit tests
