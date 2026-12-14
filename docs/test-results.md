@@ -1,7 +1,7 @@
 # Test results
 
-- **Date:** 2026-12-14 13:25:16 UTC
-- **Commit:** `7898464edcf7cb8c12cec23a7a7f7b1ea55cb047`
+- **Date:** 2026-12-14 13:28:00 UTC
+- **Commit:** `0b2f95cbbfface185b764f5efbb82b91d7b7070e`
 - **Container image:** `repeater-control-sim:trixie` (base `debian:trixie`)
 - **User:** `repeater` (non-root)
 
@@ -9,12 +9,13 @@
 
 | Tool | Version |
 |------|---------|
-| rustc | rustc 1.94.0 (4a4ef493e 2026-03-02) |
-| cargo | cargo 1.94.0 (85eff7c80 2026-01-15) |
-| yosys | unavailable ([Errno 2] No such file or directory: 'yosys') |
-| nextpnr-ecp5 | unavailable ([Errno 2] No such file or directory: 'nextpnr-ecp5') |
-| verilator | unavailable ([Errno 2] No such file or directory: 'verilator') |
-| gnuradio | v3.11.0.0git-1032-gab049f6e |
+| rustc | rustc 1.100.1 (20ddd0171 2026-11-25) |
+| cargo | cargo 1.100.1 (3acc79c0c 2026-11-05) |
+| yosys | Yosys 0.52 (git sha1 fee39a3284c90249e1d9684cf6944ffbbcbb8f90) |
+| nextpnr-ecp5 | nextpnr-ecp5 0.7-1+b2 |
+| verilator | Verilator 5.032 2025-01-01 rev (Debian 5.032-1+b2) |
+| gnuradio | 3.10.12.0 |
+| gr-m17 | branch main (GNU Radio 3.10) |
 
 ## Results
 
@@ -56,6 +57,85 @@
 | charge_status | 0 |
 | system_status | 0 |
 
+## Limit curves (issue #1)
+
+Limits from [issue #1](https://github.com/Supermagnum/repeater-control/issues/1): max RF power **3.5 W**; PA alarm **45 C**; PA TX shutdown **50 C**; simulated PA range **-25 C to +70 C** (charts below start at **-20 C**). Battery capacity remaining is an **illustrative self-learning estimate** (coulomb-count + voltage learning; not a DRS register).
+
+### RF power limit (reject above 3.5 W)
+
+Requested power vs allowed forward power. Values above 3.5 W are rejected (`PowerLimit`).
+
+```mermaid
+xychart-beta
+    title "RF power: requested vs allowed (MAX 3.5 W)"
+    x-axis "Requested power (W)" [0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0]
+    y-axis "Allowed forward power (W)" 0 --> 4
+    line "Allowed" [0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 0, 0, 0]
+    line "Limit 3.5 W" [3.5, 3.5, 3.5, 3.5, 3.5, 3.5, 3.5, 3.5, 3.5, 3.5, 3.5]
+```
+
+Over-power kicks in at **3.5 W**: requests at 4 W / 5 W map to allowed **0** (command rejected).
+
+### PA temperature actions (from -20 C)
+
+Action level: 0 = periodic log only, 1 = alarm, 2 = TX shutdown (stays off until `module <n> reset-tx`).
+
+```mermaid
+xychart-beta
+    title "PA temperature safety (alarm 45 C, shutdown 50 C)"
+    x-axis "PA temp (C)" [-20, -10, 0, 10, 20, 30, 40, 44, 45, 49, 50, 60, 70]
+    y-axis "Action level" 0 --> 2.5
+    line "Action" [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 2, 2, 2]
+    line "Alarm 45 C" [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+    line "Shutdown 50 C" [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2]
+```
+
+| PA temperature | Action |
+|----------------|--------|
+| below 45 C | Log every 30 minutes only |
+| >= 45 C | Alarm + log |
+| >= 50 C | TX shutdown + alarm + log; admin `reset-tx` required |
+
+### Battery charge / discharge and capacity remaining
+
+Illustrative 6-hour sim window: positive `Ibat` = charge, negative = discharge. Capacity remaining (%) is a **self-learning** estimate (plugin learns usable Ah from charge cycles; not raw Modbus).
+
+```mermaid
+xychart-beta
+    title "Battery current (A) and capacity remaining (%)"
+    x-axis "Time (hours)" [0, 1, 2, 3, 4, 5, 6]
+    y-axis "Value" -2 --> 100
+    line "Ibat (A)" [0.5, 0.4, 0.2, -0.8, -1.2, -0.5, 0.3]
+    line "Capacity remaining (%)" [72, 78, 82, 76, 64, 58, 62]
+```
+
+| Phase | Hours | Ibat | Capacity trend |
+|-------|-------|------|----------------|
+| Charge (AC OK) | 0-2 | +0.2 to +0.5 A | rising |
+| Discharge (UPS / load) | 3-5 | -0.5 to -1.2 A | falling |
+| Recover | 6 | +0.3 A | rising |
+
+### SWR ratio per module
+
+Current snapshot SWR (linear VSWR). Ideal match is **1.0**; rising reflected power increases SWR.
+
+```mermaid
+xychart-beta
+    title "SWR ratio per module (snapshot)"
+    x-axis "Module" ["1", "2"]
+    y-axis "SWR" 1 --> 2
+    bar "SWR" [1.00, 1.00]
+```
+
+Example reflected-power sweep at 2.5 W forward (module 1) for operator reference:
+
+```mermaid
+xychart-beta
+    title "Module 1: SWR vs reflected power (Fwd 2.5 W)"
+    x-axis "Reflected (W)" [0.00, 0.05, 0.10, 0.20, 0.40, 0.60]
+    y-axis "SWR" 1 --> 3
+    line "SWR" [1.00, 1.33, 1.50, 1.80, 2.33, 2.85]
+```
 
 ## FPGA (LFE5UM-25F / um-25k CABGA381 speed 6)
 

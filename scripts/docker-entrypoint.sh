@@ -6,6 +6,7 @@ cd /work
 export REPEATER_FPGA_SOCK="${REPEATER_FPGA_SOCK:-/tmp/repeater-fpga.sock}"
 export REPEATER_GR_DRY_RUN="${REPEATER_GR_DRY_RUN:-1}"
 export REPEATER_REQUIRE_FPGA="${REPEATER_REQUIRE_FPGA:-1}"
+export REPEATER_IN_DOCKER="${REPEATER_IN_DOCKER:-1}"
 export PATH="/opt/cargo/bin:${PATH}"
 
 CMD="${1:-all}"
