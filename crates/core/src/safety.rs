@@ -47,6 +47,12 @@ pub struct BatteryState {
     pub discharging: bool,
     pub on_battery: bool,
     pub ac_fail: bool,
+    /// Self-learned usable capacity (Ah); coulomb-count + voltage learning.
+    pub usable_ah: f64,
+    /// Estimated remaining capacity (% of `usable_ah`).
+    pub capacity_remaining_pct: f64,
+    /// Number of full charge/discharge learning updates applied.
+    pub learn_cycles: u32,
 }
 
 impl Default for BatteryState {
@@ -67,6 +73,9 @@ impl Default for BatteryState {
             discharging: false,
             on_battery: false,
             ac_fail: false,
+            usable_ah: 20.0,
+            capacity_remaining_pct: 100.0,
+            learn_cycles: 0,
         }
     }
 }
@@ -276,7 +285,7 @@ impl SafetyMonitor {
         self.last_battery_log = Some(now);
         let b = &self.battery;
         let msg = format!(
-            "Battery: {:.1} C, state={}, Vbat={:.2} V, Ibat={:.2} A, Vin={:.1} V, Vout={:.2} V, Iout={:.2} A, on_battery={}, ac_fail={}",
+            "Battery: {:.1} C, state={}, Vbat={:.2} V, Ibat={:.2} A, Vin={:.1} V, Vout={:.2} V, Iout={:.2} A, on_battery={}, ac_fail={}, usable_ah={:.2}, soc={:.1}%",
             b.temperature_c,
             b.state,
             b.battery_v,
@@ -285,7 +294,9 @@ impl SafetyMonitor {
             b.output_v,
             b.output_i,
             b.on_battery,
-            b.ac_fail
+            b.ac_fail,
+            b.usable_ah,
+            b.capacity_remaining_pct
         );
         self.logs.info(msg);
         Some(Event::BatteryLog {
@@ -304,6 +315,9 @@ impl SafetyMonitor {
             discharging: b.discharging,
             on_battery: b.on_battery,
             ac_fail: b.ac_fail,
+            usable_ah: b.usable_ah,
+            capacity_remaining_pct: b.capacity_remaining_pct,
+            learn_cycles: b.learn_cycles,
         })
     }
 

@@ -53,6 +53,9 @@
 | discharging | False |
 | on_battery | False |
 | ac_fail | False |
+| usable_ah | 20.0 Ah |
+| capacity_remaining_pct | 38.5 |
+| learn_cycles | 0 |
 | fault_status | 0 |
 | charge_status | 0 |
 | system_status | 0 |

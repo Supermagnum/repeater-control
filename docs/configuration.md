@@ -34,8 +34,11 @@ Mean Well **DRS-240-24** over Modbus RTU (RS-485 via USB adapter), 115200 8N1.
 | `port` | `/dev/ttyUSB0` | Serial device for the USB–RS-485 adapter |
 | `slave_id` | `131` (`0x83`) | Modbus RTU slave address |
 | `poll_interval_secs` | `10` | How often the battery plugin polls the PSU |
+| `nominal_ah` | `20.0` | Seed usable capacity (Ah) before self-learning converges |
 
 Polled registers (scaling from `0x00C0`–`0x00C2`): battery V/I/temp, internal temp, input/output V/I, fault (`0x0040`), charge (`0x00B8`), and system (`0x00C3`) status. Derived flags: charging, discharging, on_battery, ac_fail.
+
+Self-learning usable Ah: the plugin coulomb-counts `Ibat` between 24 V pack voltage anchors (~22.0 V empty, ~27.2 V full) and updates `usable_ah` with an EMA when a full charge or deep discharge cycle completes. Telemetry exposes `usable_ah`, `capacity_remaining_pct`, and `learn_cycles`.
 
 Events: `AcFail` / `AcRestored` (FAULT_STATUS AC_FAIL), `BatteryLow` (CHG_STATUS BTNC).
 

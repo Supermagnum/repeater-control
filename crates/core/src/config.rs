@@ -62,6 +62,9 @@ pub struct BatteryConfig {
     /// How often the battery plugin polls the PSU (seconds).
     #[serde(default = "default_poll_interval_secs")]
     pub poll_interval_secs: u64,
+    /// Seed usable capacity (Ah) before self-learning converges.
+    #[serde(default = "default_nominal_ah")]
+    pub nominal_ah: f64,
 }
 
 fn default_log_interval_secs() -> u64 {
@@ -80,6 +83,10 @@ fn default_poll_interval_secs() -> u64 {
     10
 }
 
+fn default_nominal_ah() -> f64 {
+    20.0
+}
+
 impl Default for BatteryConfig {
     fn default() -> Self {
         Self {
@@ -87,6 +94,7 @@ impl Default for BatteryConfig {
             port: default_battery_port(),
             slave_id: default_battery_slave_id(),
             poll_interval_secs: default_poll_interval_secs(),
+            nominal_ah: default_nominal_ah(),
         }
     }
 }
@@ -171,6 +179,9 @@ impl Config {
                 "battery.poll_interval_secs must be > 0".into(),
             ));
         }
+        if self.battery.nominal_ah <= 0.0 {
+            return Err(Error::Config("battery.nominal_ah must be > 0".into()));
+        }
         Ok(())
     }
 }
@@ -186,6 +197,7 @@ mod tests {
         assert_eq!(cfg.pa.shutdown_c, 50.0);
         assert_eq!(cfg.battery.slave_id, 0x83);
         assert_eq!(cfg.battery.poll_interval_secs, 10);
+        assert_eq!(cfg.battery.nominal_ah, 20.0);
     }
 
     #[test]

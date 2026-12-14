@@ -160,6 +160,8 @@ fn battery_plugin_sim_status_and_admin_commands() {
     assert!((bat.temperature_c - 21.5).abs() < 0.01 || bat.temperature_c > 0.0);
     assert!(bat.battery_v > 0.0);
     assert!(!bat.ac_fail);
+    assert!(bat.usable_ah > 0.0);
+    assert!(bat.capacity_remaining_pct >= 0.0 && bat.capacity_remaining_pct <= 100.0);
 }
 
 #[test]

@@ -10,6 +10,7 @@ log_interval_secs = 1800
 port = "/dev/ttyUSB0"
 slave_id = 131
 poll_interval_secs = 10
+nominal_ah = 20.0
 
 [socket]
 path = "/run/repeater-control/control.sock"

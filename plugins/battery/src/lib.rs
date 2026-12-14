@@ -2,6 +2,9 @@
 //!
 //! Production build talks RS-485 via a USB serial adapter (115200 8N1).
 //! With feature `sim`, readings are generated in-process (no serial port).
+//!
+//! Self-learning usable capacity (Ah): coulomb-count between voltage anchors,
+//! with an EMA update when a full charge or deep discharge cycle completes.
 
 use repeater_core::config::BatteryConfig;
 use repeater_core::error::{Error, Result};
@@ -24,6 +27,12 @@ mod regs {
     pub const READ_IBAT: u16 = 0x00D4;
     pub const READ_BAT_TEMPERATURE: u16 = 0x00D5;
 }
+
+/// 24 V pack voltage anchors used for SOC and cycle learning.
+const V_EMPTY: f64 = 22.0;
+const V_FULL: f64 = 27.2;
+const LEARN_ALPHA: f64 = 0.25;
+const MIN_CYCLE_AH: f64 = 0.5;
 
 /// Decoded SCALING_FACTOR block (registers 0x00C0–0x00C2).
 #[derive(Debug, Clone, Copy)]
@@ -78,6 +87,117 @@ fn i16_reg(raw: u16) -> i16 {
     raw as i16
 }
 
+fn clamp(v: f64, lo: f64, hi: f64) -> f64 {
+    v.max(lo).min(hi)
+}
+
+fn soc_from_voltage(v: f64) -> f64 {
+    clamp((v - V_EMPTY) / (V_FULL - V_EMPTY), 0.0, 1.0)
+}
+
+/// Coulomb-count + voltage-anchor learner for usable Ah / SOC.
+#[derive(Debug, Clone)]
+struct CapacityLearner {
+    usable_ah: f64,
+    soc_ah: f64,
+    last_sample: Option<(Instant, f64)>,
+    /// Net Ah integrated since the last polarity flip (signed: + charge).
+    segment_ah: f64,
+    segment_start_v: f64,
+    prev_charging: bool,
+    prev_discharging: bool,
+    learn_cycles: u32,
+}
+
+impl CapacityLearner {
+    fn new(nominal_ah: f64, seed_v: f64) -> Self {
+        let usable = nominal_ah.max(1.0);
+        let soc = usable * soc_from_voltage(seed_v);
+        Self {
+            usable_ah: usable,
+            soc_ah: soc,
+            last_sample: None,
+            segment_ah: 0.0,
+            segment_start_v: seed_v,
+            prev_charging: false,
+            prev_discharging: false,
+            learn_cycles: 0,
+        }
+    }
+
+    fn apply(&mut self, now: Instant, battery_v: f64, battery_i: f64, s: &mut BatteryState) {
+        if let Some((prev_t, _prev_i)) = self.last_sample {
+            let dt_h = now.saturating_duration_since(prev_t).as_secs_f64() / 3600.0;
+            if dt_h > 0.0 && dt_h < 1.0 {
+                // Trapezoid with current sample only (prev current already reflected).
+                let d_ah = battery_i * dt_h;
+                self.soc_ah = clamp(self.soc_ah + d_ah, 0.0, self.usable_ah * 1.05);
+                self.segment_ah += d_ah;
+            }
+        } else {
+            self.soc_ah = self.usable_ah * soc_from_voltage(battery_v);
+            self.segment_start_v = battery_v;
+        }
+        self.last_sample = Some((now, battery_i));
+
+        let charging = battery_i > 0.01;
+        let discharging = battery_i < -0.01;
+
+        // Blend coulomb count toward voltage SOC slowly (corrects drift).
+        let v_soc = soc_from_voltage(battery_v) * self.usable_ah;
+        self.soc_ah = 0.98 * self.soc_ah + 0.02 * v_soc;
+
+        // End of charge: was charging, now float / idle near full voltage.
+        if self.prev_charging && !charging && battery_v >= V_FULL - 0.3 {
+            let measured = self.segment_ah.abs();
+            let span = (battery_v - self.segment_start_v).abs();
+            if measured >= MIN_CYCLE_AH && span >= 1.0 {
+                self.learn(measured);
+                self.soc_ah = self.usable_ah;
+            }
+            self.segment_ah = 0.0;
+            self.segment_start_v = battery_v;
+        }
+
+        // End of deep discharge: was discharging, now idle / recover near empty.
+        if self.prev_discharging && !discharging && battery_v <= V_EMPTY + 0.5 {
+            let measured = self.segment_ah.abs();
+            let span = (self.segment_start_v - battery_v).abs();
+            if measured >= MIN_CYCLE_AH && span >= 1.0 {
+                self.learn(measured);
+                self.soc_ah = 0.0;
+            }
+            self.segment_ah = 0.0;
+            self.segment_start_v = battery_v;
+        }
+
+        // Polarity flip starts a new learning segment.
+        if (charging && self.prev_discharging) || (discharging && self.prev_charging) {
+            self.segment_ah = 0.0;
+            self.segment_start_v = battery_v;
+        }
+
+        self.prev_charging = charging;
+        self.prev_discharging = discharging;
+
+        s.usable_ah = self.usable_ah;
+        s.capacity_remaining_pct = if self.usable_ah > 0.0 {
+            clamp(100.0 * self.soc_ah / self.usable_ah, 0.0, 100.0)
+        } else {
+            0.0
+        };
+        s.learn_cycles = self.learn_cycles;
+    }
+
+    fn learn(&mut self, measured_ah: f64) {
+        let m = measured_ah.max(MIN_CYCLE_AH);
+        self.usable_ah = (1.0 - LEARN_ALPHA) * self.usable_ah + LEARN_ALPHA * m;
+        self.usable_ah = clamp(self.usable_ah, 1.0, 500.0);
+        self.learn_cycles = self.learn_cycles.saturating_add(1);
+        self.soc_ah = clamp(self.soc_ah, 0.0, self.usable_ah);
+    }
+}
+
 pub struct BatteryPlugin {
     cfg: BatteryConfig,
     sim: bool,
@@ -86,17 +206,26 @@ pub struct BatteryPlugin {
     scaling: ScalingFactors,
     /// Set by `battery poll` so the next `tick` pushes into SafetyMonitor.
     pending_push: bool,
+    learner: CapacityLearner,
 }
 
 impl BatteryPlugin {
     pub fn new(cfg: BatteryConfig, sim: bool) -> Self {
+        let seed_v = 24.0;
+        let learner = CapacityLearner::new(cfg.nominal_ah, seed_v);
+        let last_state = BatteryState {
+            usable_ah: learner.usable_ah,
+            capacity_remaining_pct: clamp(100.0 * learner.soc_ah / learner.usable_ah, 0.0, 100.0),
+            ..Default::default()
+        };
         Self {
             cfg,
             sim,
             last_poll: None,
-            last_state: BatteryState::default(),
+            last_state,
             scaling: ScalingFactors::default(),
             pending_push: false,
+            learner,
         }
     }
 
@@ -113,11 +242,20 @@ impl BatteryPlugin {
         }
     }
 
+    fn finish_reading(&mut self, mut s: BatteryState, now: Instant) -> BatteryState {
+        s = s.derive_flags();
+        self.learner.apply(now, s.battery_v, s.battery_i, &mut s);
+        s
+    }
+
     fn poll_reading(&mut self) -> Result<BatteryState> {
-        if self.sim {
-            return Ok(self.sim_reading());
-        }
-        self.poll_modbus()
+        let now = Instant::now();
+        let raw = if self.sim {
+            self.sim_reading()
+        } else {
+            self.poll_modbus()?
+        };
+        Ok(self.finish_reading(raw, now))
     }
 
     fn sim_reading(&self) -> BatteryState {
@@ -150,7 +288,7 @@ impl BatteryPlugin {
             0
         };
         s.system_status = if s.ac_fail { BatteryState::SYS_UPS } else { 0 };
-        s.derive_flags()
+        s
     }
 
     fn poll_modbus(&mut self) -> Result<BatteryState> {
@@ -193,7 +331,7 @@ impl BatteryPlugin {
         let chg = modbus_read(&mut *port, self.cfg.slave_id, 0x03, regs::CHG_STATUS, 1)?[0];
         let sys = modbus_read(&mut *port, self.cfg.slave_id, 0x03, regs::SYSTEM_STATUS, 1)?[0];
 
-        let s = BatteryState {
+        Ok(BatteryState {
             temperature_c: f64::from(i16_reg(btemp)) * self.scaling.temperature_1,
             state: String::new(),
             battery_v: f64::from(vbat) * self.scaling.vout,
@@ -209,8 +347,10 @@ impl BatteryPlugin {
             discharging: false,
             on_battery: false,
             ac_fail: false,
-        };
-        Ok(s.derive_flags())
+            usable_ah: self.learner.usable_ah,
+            capacity_remaining_pct: 0.0,
+            learn_cycles: self.learner.learn_cycles,
+        })
     }
 }
 
@@ -221,11 +361,15 @@ impl Plugin for BatteryPlugin {
 
     fn init(&mut self, ctx: &mut PluginContext) -> Result<()> {
         ctx.logs.info(format!(
-            "battery plugin init (sim={}, port={}, slave=0x{:02X}, poll={}s)",
-            self.sim, self.cfg.port, self.cfg.slave_id, self.cfg.poll_interval_secs
+            "battery plugin init (sim={}, port={}, slave=0x{:02X}, poll={}s, nominal_ah={:.1})",
+            self.sim,
+            self.cfg.port,
+            self.cfg.slave_id,
+            self.cfg.poll_interval_secs,
+            self.cfg.nominal_ah
         ));
         if self.sim {
-            let s = self.sim_reading();
+            let s = self.poll_reading()?;
             self.last_state = s.clone();
             ctx.push_battery(s);
         }
@@ -239,13 +383,16 @@ impl Plugin for BatteryPlugin {
                 match parts.as_slice() {
                     ["battery", "status"] => Ok(Some(
                         PluginResponse::ok(format!(
-                            "battery V={:.2} I={:.2}A T={:.1}C state={} ac_fail={} on_battery={}",
+                            "battery V={:.2} I={:.2}A T={:.1}C state={} ac_fail={} on_battery={} usable_ah={:.2} soc={:.1}% cycles={}",
                             self.last_state.battery_v,
                             self.last_state.battery_i,
                             self.last_state.temperature_c,
                             self.last_state.state,
                             self.last_state.ac_fail,
-                            self.last_state.on_battery
+                            self.last_state.on_battery,
+                            self.last_state.usable_ah,
+                            self.last_state.capacity_remaining_pct,
+                            self.last_state.learn_cycles
                         ))
                         .with_data(serde_json::to_value(&self.last_state)?),
                     )),
@@ -398,5 +545,34 @@ mod tests {
         let mut p = BatteryPlugin::new(BatteryConfig::default(), true);
         let s = p.poll_reading().unwrap();
         assert!(s.battery_v > 0.0);
+        assert!(s.usable_ah > 0.0);
+        assert!(s.capacity_remaining_pct >= 0.0 && s.capacity_remaining_pct <= 100.0);
+    }
+
+    #[test]
+    fn learner_updates_usable_ah_on_full_charge_cycle() {
+        let mut learner = CapacityLearner::new(20.0, 23.0);
+        let mut s = BatteryState::default();
+        let t0 = Instant::now();
+        // Discharge segment then charge up to full.
+        learner.prev_discharging = true;
+        learner.segment_ah = -8.0;
+        learner.segment_start_v = 23.0;
+        learner.apply(t0, 27.3, 0.0, &mut s);
+        // End discharge near empty then charge.
+        learner.prev_discharging = true;
+        learner.segment_ah = -12.0;
+        learner.segment_start_v = 27.0;
+        learner.apply(t0 + Duration::from_secs(1), 22.2, 0.0, &mut s);
+        assert!(learner.learn_cycles >= 1);
+        assert!(learner.usable_ah > 0.0);
+        assert!(s.usable_ah > 0.0);
+    }
+
+    #[test]
+    fn soc_from_voltage_bounds() {
+        assert!((soc_from_voltage(22.0) - 0.0).abs() < 1e-9);
+        assert!((soc_from_voltage(27.2) - 1.0).abs() < 1e-9);
+        assert!(soc_from_voltage(24.6) > 0.4 && soc_from_voltage(24.6) < 0.6);
     }
 }

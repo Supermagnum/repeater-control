@@ -2,12 +2,12 @@
 
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
+use repeater_battery::BatteryPlugin;
 use repeater_core::clock::InstantClock;
 use repeater_core::config::{Config, DEFAULT_CONFIG_PATH};
 use repeater_core::engine::Engine;
 use repeater_core::protocol::{SocketRequest, SocketResponse};
 use repeater_core::time_source::{TimeSource, TimeSourceKind, ToggleTimeSource};
-use repeater_battery::BatteryPlugin;
 use repeater_gnss::{GnssPlugin, GnssTimeSource};
 use repeater_gnuradio::{AudioRelay, GnuRadioPlugin, GnuRadioRunner};
 use repeater_timeserver::{TimeserverPlugin, TimeserverTimeSource};
