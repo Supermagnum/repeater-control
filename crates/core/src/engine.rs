@@ -96,6 +96,16 @@ pub trait FlowgraphRunner: Send + Sync {
     fn unload(&self, module: ModuleId) -> Result<()>;
 }
 
+fn parse_role(s: &str) -> Result<Role> {
+    match s.to_ascii_lowercase().as_str() {
+        "admin" | "sysop" => Ok(Role::Admin),
+        "user" => Ok(Role::User),
+        other => Err(Error::msg(format!(
+            "unknown role '{other}' (expected admin or user)"
+        ))),
+    }
+}
+
 impl Engine {
     pub fn new(config: Config, config_path: PathBuf, clock: Arc<dyn Clock>) -> Self {
         let logs = Arc::new(LogBuffer::new(clock.clone()));
@@ -107,9 +117,14 @@ impl Engine {
             logs.clone(),
         );
         let time_sources = TimeSourceManager::new(logs.clone());
+        let sessions = Arc::new(SessionManager::new());
+        sessions.apply_users(config.users.iter().map(|u| User {
+            callsign: u.callsign.trim().to_string(),
+            role: u.role,
+        }));
         Self {
             modules: ModuleBank::new(max),
-            sessions: Arc::new(SessionManager::new()),
+            sessions,
             safety,
             time_sources,
             logs,
@@ -341,6 +356,29 @@ impl Engine {
                 self.reload_config()?;
                 Ok(PluginResponse::ok("configuration reloaded"))
             }
+            ["user", "add", callsign, role_s] => {
+                SessionManager::require_role(session, Role::can_configure, "user add")?;
+                let role = parse_role(role_s)?;
+                let callsign = callsign.trim().to_string();
+                if callsign.is_empty() || callsign.contains(char::is_whitespace) {
+                    return Err(Error::msg("callsign must be a single non-empty token"));
+                }
+                self.sessions.add_user(User {
+                    callsign: callsign.clone(),
+                    role,
+                });
+                self.logs.info(format!(
+                    "User {callsign} ({role}) added by {}",
+                    session.user.callsign
+                ));
+                Ok(PluginResponse::ok(format!(
+                    "added {callsign} ({role}); persist via [[users]] in config.toml for restarts"
+                ))
+                .with_data(serde_json::json!({
+                    "callsign": callsign,
+                    "role": role,
+                })))
+            }
             ["load", file, "module", mod_s] => {
                 SessionManager::require_role(session, Role::can_load_flowgraph, "load")?;
                 let module: ModuleId = mod_s
@@ -529,6 +567,10 @@ impl Engine {
         cfg.validate()?;
         self.safety
             .reload_thresholds(cfg.pa.clone(), cfg.battery.clone());
+        self.sessions.apply_users(cfg.users.iter().map(|u| User {
+            callsign: u.callsign.trim().to_string(),
+            role: u.role,
+        }));
         self.config = cfg;
         self.logs.info("Configuration reloaded");
         self.emit(&Event::ConfigReloaded);
@@ -603,6 +645,38 @@ blocks:
         assert!(resp.message.contains("SYSOP"));
         let data = resp.data.expect("users data");
         assert!(data.get("users").and_then(|u| u.as_array()).is_some());
+    }
+
+    #[test]
+    fn config_users_loaded_at_startup() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut cfg = Config::default();
+        cfg.flowgraphs.dir = dir.path().to_path_buf();
+        cfg.users.push(crate::config::UserConfig {
+            callsign: "LA1XYZ".into(),
+            role: Role::Admin,
+        });
+        let engine = Engine::new(
+            cfg,
+            dir.path().join("config.toml"),
+            Arc::new(ManualClock::new()),
+        );
+        let session = engine.sessions.login("LA1XYZ").unwrap();
+        assert_eq!(session.user.role, Role::Admin);
+    }
+
+    #[test]
+    fn user_add_command_grants_login() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut engine = test_engine(dir.path());
+        let admin = admin_session(&engine);
+        let resp = engine.execute(&admin, "user add LA9ABC admin").unwrap();
+        assert!(resp.ok);
+        let session = engine.sessions.login("LA9ABC").unwrap();
+        assert_eq!(session.user.role, Role::Admin);
+        let user = engine.sessions.login("N0CALL").unwrap();
+        let err = engine.execute(&user, "user add LA0ZZZ user").unwrap_err();
+        assert!(matches!(err, Error::PermissionDenied(_)));
     }
 
     #[test]

@@ -17,7 +17,7 @@ pub mod session;
 pub mod time_source;
 
 pub use clock::{Clock, InstantClock, ManualClock};
-pub use config::{BatteryConfig, Config, PaConfig};
+pub use config::{BatteryConfig, Config, PaConfig, UserConfig};
 pub use engine::Engine;
 pub use error::{Error, Result};
 pub use event::Event;

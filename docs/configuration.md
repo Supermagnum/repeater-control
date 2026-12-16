@@ -73,6 +73,42 @@ deployment has matching modules and FPGA attenuator LE mapping.
 
 In the sim harness this points at `tests/flowgraphs/`.
 
+## `[[users]]` — callsigns and roles
+
+Array of tables. Each entry is merged into the session user table on daemon
+startup and on `reload`. Built-in defaults always exist unless overridden:
+
+| Callsign | Role |
+|----------|------|
+| `SYSOP` | `admin` |
+| `N0CALL` | `user` |
+
+Example — add a sysop and a monitor user:
+
+```toml
+[[users]]
+callsign = "LA1XYZ"
+role = "admin"
+
+[[users]]
+callsign = "N1ABC"
+role = "user"
+```
+
+| Key | Meaning |
+|-----|---------|
+| `callsign` | Single token (no whitespace); matched exactly on `login` |
+| `role` | `admin` or `user` |
+
+Callsigns are case-sensitive. Prefer uppercase amateur callsigns.
+
+Runtime (in-memory until restart) alternatives:
+
+- Admin shell command: `user add <callsign> <admin|user>`
+- Socket op `map_identity` (bridges); see [`plugins.md`](plugins.md)
+
+Persist durable accounts in `config.toml` so they survive restart.
+
 ## Environment overrides (simulation / Docker)
 
 | Variable | Default | Meaning |
@@ -86,6 +122,8 @@ In the sim harness this points at `tests/flowgraphs/`.
 
 ```text
 status
+users
+user add <callsign> <admin|user>  # admin; persist in [[users]] for restarts
 load <file.grc> module <n>
 module <n> power <watts>          # max 3.5
 module <n> pa-temp <celsius>
@@ -97,4 +135,5 @@ reload
 ```
 
 Roles: `admin` may configure and reset TX; `user` may monitor only.
-See [`plugins.md`](plugins.md) for the socket JSON protocol.
+See [`plugins.md`](plugins.md) for the socket JSON protocol and
+[`operator-keys.md`](operator-keys.md) for OpenPGP / SSH operator identity.

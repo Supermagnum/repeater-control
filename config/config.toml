@@ -20,3 +20,14 @@ max = 2
 
 [flowgraphs]
 dir = "/var/lib/repeater-control/flowgraphs"
+
+# Optional callsigns merged into the session table on startup and `reload`.
+# Built-in defaults always present: SYSOP (admin), N0CALL (user).
+# Same callsign here overrides the built-in role.
+# [[users]]
+# callsign = "LA1XYZ"
+# role = "admin"
+#
+# [[users]]
+# callsign = "N1ABC"
+# role = "user"

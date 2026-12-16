@@ -1,6 +1,7 @@
 //! Configuration loaded from `/etc/repeater-control/config.toml` (or a test path).
 
 use crate::error::{Error, Result};
+use crate::session::Role;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -19,6 +20,18 @@ pub struct Config {
     pub modules: ModulesConfig,
     #[serde(default)]
     pub flowgraphs: FlowgraphsConfig,
+    /// Extra callsigns/roles merged into the session table on load and reload.
+    /// Built-in defaults (`SYSOP` admin, `N0CALL` user) always remain unless
+    /// overridden here with the same callsign.
+    #[serde(default)]
+    pub users: Vec<UserConfig>,
+}
+
+/// One entry in the `[[users]]` table of `config.toml`.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct UserConfig {
+    pub callsign: String,
+    pub role: Role,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -182,6 +195,17 @@ impl Config {
         if self.battery.nominal_ah <= 0.0 {
             return Err(Error::Config("battery.nominal_ah must be > 0".into()));
         }
+        for u in &self.users {
+            let cs = u.callsign.trim();
+            if cs.is_empty() {
+                return Err(Error::Config("users[].callsign must be non-empty".into()));
+            }
+            if cs.contains(char::is_whitespace) {
+                return Err(Error::Config(format!(
+                    "users[].callsign must not contain whitespace: {cs:?}"
+                )));
+            }
+        }
         Ok(())
     }
 }
@@ -222,6 +246,40 @@ shutdown_c = 48
 [pa]
 alarm_c = 55
 shutdown_c = 50
+"#,
+        )
+        .unwrap();
+        assert!(cfg.validate().is_err());
+    }
+
+    #[test]
+    fn parse_users_table() {
+        let cfg = Config::parse(
+            r#"
+[[users]]
+callsign = "LA1XYZ"
+role = "admin"
+
+[[users]]
+callsign = "N1ABC"
+role = "user"
+"#,
+        )
+        .unwrap();
+        assert_eq!(cfg.users.len(), 2);
+        assert_eq!(cfg.users[0].callsign, "LA1XYZ");
+        assert_eq!(cfg.users[0].role, Role::Admin);
+        assert_eq!(cfg.users[1].role, Role::User);
+        cfg.validate().unwrap();
+    }
+
+    #[test]
+    fn reject_empty_callsign() {
+        let cfg = Config::parse(
+            r#"
+[[users]]
+callsign = "  "
+role = "admin"
 "#,
         )
         .unwrap();

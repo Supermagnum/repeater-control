@@ -101,6 +101,15 @@ impl SessionManager {
         self.users.write().insert(user.callsign.clone(), user);
     }
 
+    /// Insert or replace users from configuration (or an admin command).
+    /// Existing callsigns not listed are left unchanged.
+    pub fn apply_users(&self, users: impl IntoIterator<Item = User>) {
+        let mut map = self.users.write();
+        for user in users {
+            map.insert(user.callsign.clone(), user);
+        }
+    }
+
     pub fn get_user(&self, callsign: &str) -> Option<User> {
         self.users.read().get(callsign).cloned()
     }
@@ -202,5 +211,23 @@ mod tests {
             counter += 1;
         });
         assert_eq!(counter, 2);
+    }
+
+    #[test]
+    fn apply_users_adds_and_overrides() {
+        let mgr = SessionManager::new();
+        mgr.apply_users([
+            User {
+                callsign: "LA1XYZ".into(),
+                role: Role::Admin,
+            },
+            User {
+                callsign: "N0CALL".into(),
+                role: Role::Admin,
+            },
+        ]);
+        assert_eq!(mgr.get_user("LA1XYZ").unwrap().role, Role::Admin);
+        assert_eq!(mgr.get_user("N0CALL").unwrap().role, Role::Admin);
+        assert!(mgr.get_user("SYSOP").is_some());
     }
 }

@@ -8,7 +8,8 @@
 ```bash
 sudo apt-get update
 sudo apt-get install -y build-essential pkg-config curl git cmake \
-  gnuradio gnuradio-dev chrony libspdlog-dev pybind11-dev libsndfile1-dev
+  gnuradio gnuradio-dev chrony libspdlog-dev pybind11-dev libsndfile1-dev \
+  libgpgme-dev
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 
 # Confirm GNU Radio 3.10.x (Debian trixie)
@@ -28,6 +29,47 @@ sudo ldconfig
 # See the top-level README for links and the legal note on signatures vs encryption.
 sudo ./scripts/install-gr-oots.sh
 ```
+
+### Operator OpenPGP / smartcard / SSH (host machines)
+
+Install on machines that use Nitrokey or Yubikey OpenPGP tokens for operator
+identity or SSH. Not required inside the Docker simulation image.
+
+```bash
+sudo apt-get install -y --no-install-recommends \
+  gnupg gpg-agent scdaemon pcscd pcsc-tools \
+  pinentry-curses pinentry-tty \
+  openssh-client openssh-server
+sudo systemctl enable --now pcscd
+```
+
+Procedures: [`docs/operator-keys.md`](operator-keys.md). Nitrokey applet detail:
+[gr-linux-crypto GnuPG integration](https://github.com/Supermagnum/gr-linux-crypto/blob/master/docs/gnupg_integration.md).
+
+### Host security (fail2ban)
+
+A repeater host that exposes SSH (or similar remote services) should run
+[fail2ban](https://www.fail2ban.org/) so repeated authentication failures are
+banned before they become a nuisance or a compromise path. This is host-level
+hardening; it is independent of the repeater-control daemon.
+
+On Debian:
+
+```bash
+sudo apt-get update
+sudo apt-get install -y fail2ban
+sudo systemctl enable --now fail2ban
+```
+
+Confirm the service is active:
+
+```bash
+systemctl status fail2ban
+```
+
+The packaged default jail set usually includes SSH (`sshd`). That is enough for
+a typical first deployment. Customize jails under `/etc/fail2ban/` only when you
+expose additional services or need site-specific ban times.
 
 Hardware design (schematics, backplane):  
 https://github.com/Supermagnum/SDR-repeater

@@ -30,7 +30,9 @@ orchestration, FPGA attenuator bridge, and safety monitoring.
 13. [GNSS receiver comparison](#gnss-receiver-comparison-summary)
 14. [Software stack](#software-stack)
 15. [Authenticated remote control](#authenticated-remote-control)
-16. [License](#license)
+16. [Adding sysop / callsign users](#adding-sysop--callsign-users)
+17. [Operator OpenPGP keys (Nitrokey / Yubikey / SSH)](#operator-openpgp-keys-nitrokey--yubikey--ssh)
+18. [License](#license)
 
 ## Legal note (GnuPG / encryption on amateur radio)
 
@@ -193,7 +195,7 @@ Runs as non-root user `repeater` inside `debian:trixie`.
 | FPGA pins, changing LOCATE lines | [`docs/fpga-programming.md`](docs/fpga-programming.md), [`config/fpga_pins.toml`](config/fpga_pins.toml), [`fpga/backplane.lpf`](fpga/backplane.lpf) |
 | Plugins and socket protocol | [`docs/plugins.md`](docs/plugins.md) |
 | Simulation details | [`docs/simulation.md`](docs/simulation.md) |
-| Debian install | [`docs/debian-setup.md`](docs/debian-setup.md) |
+| Debian install / host hardening (fail2ban) | [`docs/debian-setup.md`](docs/debian-setup.md) |
 | **Latest Docker test report** | **[`docs/test-results.md`](docs/test-results.md)** |
 
 ## FPGA (LFE5UM-25F-6BG381)
@@ -429,6 +431,8 @@ Useful admin lines (see also [`docs/configuration.md`](docs/configuration.md)):
 
 ```text
 status
+users
+user add <callsign> <admin|user>
 load <file.grc> module <n>
 module <n> power <watts>
 module <n> pa-temp <celsius>
@@ -441,6 +445,88 @@ reload
 
 External bridges (Fluxer, Mumble, Discord, …) can speak the socket protocol and
 map identities to callsign + role without living inside the daemon process.
+
+---
+
+## Adding sysop / callsign users
+
+Built-in accounts (always present unless overridden by the same callsign):
+
+| Callsign | Role |
+|----------|------|
+| `SYSOP` | `admin` |
+| `N0CALL` | `user` |
+
+### Durable: `config.toml`
+
+Edit `/etc/repeater-control/config.toml` (or the path passed to `--config`):
+
+```toml
+[[users]]
+callsign = "LA1XYZ"
+role = "admin"
+
+[[users]]
+callsign = "N1ABC"
+role = "user"
+```
+
+Then restart the daemon or run `reload` as an admin. Entries are merged into
+the session table; a matching callsign overrides the built-in role. Details:
+[`docs/configuration.md`](docs/configuration.md).
+
+### Runtime (until restart)
+
+As an admin session (CLI shell or `repeater-tui`):
+
+```text
+user add LA1XYZ admin
+users
+```
+
+Bridges can also use socket `map_identity` (see [`docs/plugins.md`](docs/plugins.md)).
+Runtime-only users are lost on restart unless also listed under `[[users]]`.
+
+Login example after adding:
+
+```bash
+cargo run -p repeater-cli -- shell --callsign LA1XYZ
+# or
+cargo run -p repeater-tui -- --callsign LA1XYZ
+```
+
+---
+
+## Operator OpenPGP keys (Nitrokey / Yubikey / SSH)
+
+Host-side packages and procedures for OpenPGP on Nitrokey / Yubikey, public-key
+export/import between repeaters, and SSH identity via `gpg-agent`:
+
+- **Full guide:** [`docs/operator-keys.md`](docs/operator-keys.md)
+- **Debian package list:** [`docs/debian-setup.md`](docs/debian-setup.md)
+  (section *Operator OpenPGP / smartcard / SSH*)
+- **Host SSH hardening:** [`docs/debian-setup.md`](docs/debian-setup.md)
+  (section *Host security (fail2ban)*) — install and enable fail2ban on
+  hosts that expose SSH
+- **Radio / GnuPG policy and Nitrokey detail:**
+  [gr-linux-crypto `gnupg_integration.md`](https://github.com/Supermagnum/gr-linux-crypto/blob/master/docs/gnupg_integration.md)
+  and the [legal note](#legal-note-gnupg--encryption-on-amateur-radio)
+
+Short path:
+
+1. Install `gnupg`, `gpg-agent`, `scdaemon`, `pcscd`, `pcsc-tools`,
+   `pinentry-curses` / `pinentry-tty`, and OpenSSH on the operator host.
+2. Enable `pcscd`; set `disable-ccid` in `~/.gnupg/scdaemon.conf` when needed.
+3. Generate keys on-card with `gpg --card-edit --expert` / `generate`.
+4. Export public keys (`gpg --export --armor`) and import them on peer sites;
+   private keys stay on the token.
+5. Enable `enable-ssh-support` in `gpg-agent.conf`, point `SSH_AUTH_SOCK` at
+   `gpgconf --list-dirs agent-ssh-socket`, and install
+   `gpg --export-ssh-key FINGERPRINT` into `authorized_keys`.
+
+SSH authenticates the Linux account. Map the human operator to a daemon
+callsign separately via [`[[users]]`](#adding-sysop--callsign-users). The Docker
+sim image does not install smartcard packages.
 
 ---
 
