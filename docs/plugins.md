@@ -93,6 +93,10 @@ Each request and response is one JSON object followed by `\n`.
 {"op":"command","session_id":"...","line":"status"}
 ```
 
+Useful monitor commands (message + optional JSON `data`): `status`, `users`,
+`logs`, `gnss status`, `timeserver status`, `battery status`, `fpga status`.
+The `repeater-tui` client polls these over the same socket.
+
 ### Map an external identity (admin)
 
 ```json

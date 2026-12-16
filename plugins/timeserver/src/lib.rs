@@ -49,11 +49,18 @@ impl Plugin for TimeserverPlugin {
                 let parts: Vec<&str> = line.split_whitespace().collect();
                 match parts.as_slice() {
                     ["timeserver", "status"] | ["ntp", "status"] => {
-                        Ok(Some(PluginResponse::ok(format!(
-                            "timeserver available={} sim={}",
-                            self.source.is_available(),
-                            self.sim
-                        ))))
+                        let available = self.source.is_available();
+                        Ok(Some(
+                            PluginResponse::ok(format!(
+                                "timeserver available={} sim={}",
+                                available, self.sim
+                            ))
+                            .with_data(serde_json::json!({
+                                "available": available,
+                                "sim": self.sim,
+                                "kind": "timeserver",
+                            })),
+                        ))
                     }
                     ["timeserver", "set", "available", v]
                         if self.sim && user.role.can_configure() =>

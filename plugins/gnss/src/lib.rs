@@ -51,11 +51,20 @@ impl Plugin for GnssPlugin {
             Command::Raw { line } => {
                 let parts: Vec<&str> = line.split_whitespace().collect();
                 match parts.as_slice() {
-                    ["gnss", "status"] => Ok(Some(PluginResponse::ok(format!(
-                        "gnss available={} sim={}",
-                        self.source.is_available(),
-                        self.sim
-                    )))),
+                    ["gnss", "status"] => {
+                        let available = self.source.is_available();
+                        Ok(Some(
+                            PluginResponse::ok(format!(
+                                "gnss available={} sim={}",
+                                available, self.sim
+                            ))
+                            .with_data(serde_json::json!({
+                                "available": available,
+                                "sim": self.sim,
+                                "kind": "gnss",
+                            })),
+                        ))
+                    }
                     ["gnss", "set", "available", v] if self.sim && user.role.can_configure() => {
                         let avail = matches!(*v, "1" | "true" | "on" | "yes");
                         self.set_available(avail);

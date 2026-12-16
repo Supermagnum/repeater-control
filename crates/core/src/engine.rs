@@ -279,17 +279,41 @@ impl Engine {
                 SessionManager::require_role(session, Role::can_monitor, "status")?;
                 let states = self.modules.all_states();
                 let battery = self.safety.battery().clone();
+                let time_source = self.time_sources.active();
+                let sessions = self.sessions.list_sessions();
                 let msg = format!(
                     "modules={} time_source={} sessions={} battery_v={:.2}V ac_fail={}",
                     states.len(),
-                    self.time_sources.active(),
-                    self.sessions.list_sessions().len(),
+                    time_source,
+                    sessions.len(),
                     battery.battery_v,
                     battery.ac_fail
                 );
                 Ok(PluginResponse::ok(msg).with_data(serde_json::json!({
                     "modules": states,
                     "battery": battery,
+                    "time_source": time_source,
+                    "sessions": sessions,
+                })))
+            }
+            ["users"] | ["sessions"] => {
+                SessionManager::require_role(session, Role::can_monitor, "users")?;
+                let users = self.sessions.list_users();
+                let sessions = self.sessions.list_sessions();
+                let text = users
+                    .iter()
+                    .map(|u| {
+                        let active = sessions
+                            .iter()
+                            .filter(|s| s.user.callsign == u.callsign)
+                            .count();
+                        format!("{} ({}) sessions={}", u.callsign, u.role, active)
+                    })
+                    .collect::<Vec<_>>()
+                    .join("\n");
+                Ok(PluginResponse::ok(text).with_data(serde_json::json!({
+                    "users": users,
+                    "sessions": sessions,
                 })))
             }
             ["logs"] => {
@@ -300,7 +324,17 @@ impl Engine {
                     .map(|e| format!("[{}] {}: {}", e.unix_secs, e.level, e.message))
                     .collect::<Vec<_>>()
                     .join("\n");
-                Ok(PluginResponse::ok(text))
+                let data: Vec<_> = entries
+                    .iter()
+                    .map(|e| {
+                        serde_json::json!({
+                            "unix_secs": e.unix_secs,
+                            "level": e.level,
+                            "message": e.message,
+                        })
+                    })
+                    .collect();
+                Ok(PluginResponse::ok(text).with_data(serde_json::json!({ "entries": data })))
             }
             ["reload"] | ["reload", "config"] => {
                 SessionManager::require_role(session, Role::can_configure, "reload")?;
@@ -557,6 +591,18 @@ blocks:
         assert!(resp.ok);
         assert!(resp.message.contains("438.650 MHz"));
         assert!(resp.message.contains("module 1"));
+    }
+
+    #[test]
+    fn users_lists_known_callsigns() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut engine = test_engine(dir.path());
+        let session = admin_session(&engine);
+        let resp = engine.execute(&session, "users").unwrap();
+        assert!(resp.ok);
+        assert!(resp.message.contains("SYSOP"));
+        let data = resp.data.expect("users data");
+        assert!(data.get("users").and_then(|u| u.as_array()).is_some());
     }
 
     #[test]

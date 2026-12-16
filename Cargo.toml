@@ -4,13 +4,14 @@ members = [
     "crates/core",
     "crates/cli",
     "crates/sim",
+    "crates/tui",
     "plugins/gnss",
     "plugins/timeserver",
     "plugins/gnuradio",
     "plugins/fpga",
     "plugins/battery",
 ]
-default-members = ["crates/core", "crates/cli", "crates/sim"]
+default-members = ["crates/core", "crates/cli", "crates/sim", "crates/tui"]
 
 [workspace.package]
 version = "0.1.0"

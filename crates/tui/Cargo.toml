@@ -1,0 +1,23 @@
+[package]
+name = "repeater-tui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "SSH-friendly terminal UI for repeater-control"
+
+[[bin]]
+name = "repeater-tui"
+path = "src/main.rs"
+
+[dependencies]
+repeater-core = { workspace = true }
+clap = { workspace = true }
+anyhow = { workspace = true }
+tokio = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+uuid = { workspace = true }
+ratatui = "0.29"
+crossterm = "0.28"
+image = { version = "0.25", default-features = false, features = ["png"] }

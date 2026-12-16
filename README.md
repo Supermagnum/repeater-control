@@ -20,16 +20,17 @@ orchestration, FPGA attenuator bridge, and safety monitoring.
 3. [Workspace](#workspace)
 4. [Requirements (GNU Radio and OOT modules)](#requirements-gnu-radio-and-oot-modules)
 5. [Quick start (host)](#quick-start-host)
-6. [Full simulation in Docker](#full-simulation-in-docker-recommended)
-7. [Safety highlights](#safety-highlights)
-8. [Configuration and pins](#configuration-and-pins)
-9. [FPGA (LFE5UM-25F-6BG381)](#fpga-lfe5um-25f-6bg381)
-10. [Linux time integration (gpsd + chrony)](#linux-time-integration-gpsd--chrony)
-11. [Optional: SDR frequency discipline](#optional-sdr-frequency-discipline)
-12. [GNSS receiver comparison](#gnss-receiver-comparison-summary)
-13. [Software stack](#software-stack)
-14. [Authenticated remote control](#authenticated-remote-control)
-15. [License](#license)
+6. [Terminal UI](#terminal-ui)
+7. [Full simulation in Docker](#full-simulation-in-docker-recommended)
+8. [Safety highlights](#safety-highlights)
+9. [Configuration and pins](#configuration-and-pins)
+10. [FPGA (LFE5UM-25F-6BG381)](#fpga-lfe5um-25f-6bg381)
+11. [Linux time integration (gpsd + chrony)](#linux-time-integration-gpsd--chrony)
+12. [Optional: SDR frequency discipline](#optional-sdr-frequency-discipline)
+13. [GNSS receiver comparison](#gnss-receiver-comparison-summary)
+14. [Software stack](#software-stack)
+15. [Authenticated remote control](#authenticated-remote-control)
+16. [License](#license)
 
 ## Legal note (GnuPG / encryption on amateur radio)
 
@@ -70,6 +71,7 @@ run (`./scripts/run-docker-sim.sh`), that same report file is refreshed.
 |------|------|
 | `crates/core` | Engine, safety, sessions, plugin API, socket protocol |
 | `crates/cli` | `repeater-control` daemon and client |
+| `crates/tui` | `repeater-tui` SSH-friendly admin terminal UI |
 | `crates/sim` | Simulation harness and integration tests |
 | `plugins/gnss` | GNSS time source (gpsd; simulated in sim builds) |
 | `plugins/timeserver` | chrony NTS/NTP time source |
@@ -126,6 +128,37 @@ Optional GNU Radio OOTs (after `gnuradio` / `gnuradio-dev` are installed):
 ```bash
 sudo ./scripts/install-gr-oots.sh
 ```
+
+## Terminal UI
+
+`repeater-tui` is a separate client process that talks to a running daemon over
+the same Unix-socket JSON protocol as the CLI. It is suitable for SSH sessions.
+
+![repeater-tui main screen](docs/screenshots/tui.png)
+
+```bash
+# against a live daemon (default socket from config.toml)
+cargo run -p repeater-tui -- --callsign SYSOP
+
+# mock status without a daemon (layout / screenshot check)
+cargo run -p repeater-tui -- --demo
+
+# force ASCII borders when the locale is not UTF-8
+cargo run -p repeater-tui -- --ascii --demo
+```
+
+| Key | Action |
+|-----|--------|
+| Up / Down (or k / j) | Move menu selection |
+| Tab | Cycle RF / config actions on the current page |
+| Enter | Open confirm dialog for the selected RF action |
+| y / n (or Esc) | Confirm or cancel an RF-changing command |
+| q | Quit |
+
+Left pane: Modules, Frequencies, Users, Logs, Time/GNSS, System. Right pane:
+live status (temperature, PA, SWR sparkline, module state, GNSS). Bottom:
+scrolling event log. Any command that changes RF or configuration requires
+confirmation before it is sent.
 
 ## Full simulation in Docker (recommended)
 

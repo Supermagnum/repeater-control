@@ -105,6 +105,12 @@ impl SessionManager {
         self.users.read().get(callsign).cloned()
     }
 
+    pub fn list_users(&self) -> Vec<User> {
+        let mut users: Vec<_> = self.users.read().values().cloned().collect();
+        users.sort_by(|a, b| a.callsign.cmp(&b.callsign));
+        users
+    }
+
     pub fn login(&self, callsign: &str) -> Result<Session> {
         let user = self
             .get_user(callsign)
